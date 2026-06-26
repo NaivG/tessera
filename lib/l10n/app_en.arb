@@ -103,7 +103,7 @@
   "settingsApiKey": "API Key",
   "settingsApiKeyOptional": "API Key (not needed)",
   "settingsApiKeyHint": "Enter API Key...",
-  "settingsApiKeyNotNeeded": "(Ollama does not need an API Key)",
+  "settingsApiKeyNotNeeded": "(does not need an API Key)",
   "settingsApiKeyEditHint": "Leave empty to keep current...",
   "settingsProviderAdd": "Add",
 
@@ -439,5 +439,49 @@
   "workspaceApprovalDeny": "Deny",
   "workspaceApprovalAllow": "Allow",
   "workspaceUnsupportedPlatform": "Workspaces are not supported on this platform.",
-  "workspaceOpenSettings": "Settings"
+  "workspaceOpenSettings": "Settings",
+
+  "genImageBubbleGenerated": "Generated image",
+  "genImageBubblePrompt": "Prompt",
+  "genImageBubbleModel": "Model",
+  "genImageBubbleCopyPrompt": "Copy prompt",
+  "genImageBubblePromptCopied": "Prompt copied to clipboard",
+  "genImageBubbleSaveGallery": "Save to gallery",
+  "genImageBubbleSavedToGallery": "Saved to gallery",
+  "genImageBubbleSaveFailed": "Save failed: {error}",
+  "@genImageBubbleSaveFailed": {
+    "placeholders": { "error": {} }
+  },
+  "genImageBubbleRegenerate": "Vary (new seed)",
+  "genImageBubbleRegenerating": "Varying…",
+  "genImageBubbleRegenerateFailed": "Variation failed: {error}",
+  "@genImageBubbleRegenerateFailed": {
+    "placeholders": { "error": {} }
+  },
+  "genImageBubbleDetails": "Details",
+  "genImageBubbleSeed": "Seed",
+  "genImageBubbleSteps": "Steps",
+  "genImageBubbleCfg": "CFG",
+  "genImageBubbleSize": "Size",
+  "genImageBubbleFullscreen": "Generated image",
+  "genImageBubbleError": "Image generation failed",
+  "genImageBubblePhaseCanvas": "Setting up the canvas",
+  "genImageBubblePhaseComposing": "Composing the image",
+  "genImageBubblePhaseDetails": "Adding some details",
+  "genImageBubblePhaseAlmostDone": "Almost done",
+  "genImageBubbleRegenerateDisabled": "Vary is only available for images produced by an image-generation provider",
+
+  "settingsProviderSdApi": "Stable Diffusion",
+  "settingsProviderSdApiHttpWarning": "Note: the SD(A1111 and its fork) server typically runs on plain HTTP. Browsers may block mixed content — desktop/mobile is fine.",
+  "modelEditGenerationParamsTitle": "Stable Diffusion generation parameters",
+  "modelEditGenerationParamsSubtitle": "Stored per model. Sampler / scheduler / checkpoint vary by checkpoint — set once and forget.",
+  "modelEditGenParamSampler": "Sampler name",
+  "modelEditGenParamScheduler": "Scheduler",
+  "modelEditGenParamCheckpoint": "Checkpoint name",
+  "modelEditGenParamEnableHr": "Enable Hires fix",
+  "modelEditGenParamHrScale": "Hires scale",
+  "modelEditGenParamHrUpscaler": "Hires upscaler",
+  "modelEditGenParamDenoisingStrength": "Denoising strength",
+  "modelEditGenParamRestoreFaces": "Restore faces",
+  "modelEditGenParamTiling": "Tiling"
 }

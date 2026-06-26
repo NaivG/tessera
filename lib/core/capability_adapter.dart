@@ -6,6 +6,7 @@ import '../models/message.dart';
 import '../models/model_info.dart';
 import '../models/model_selection_config.dart';
 import '../models/tool.dart';
+import 'image_generation_provider.dart';
 import 'tool_registry.dart';
 import 'llm_provider.dart';
 import '../services/media_library.dart';
@@ -311,18 +312,46 @@ class CapabilityAdapter {
   static const _imageGenerateTool = ToolDefinition(
     name: 'image_generate',
     description:
-        'Your image generation extension. It is your imagination to create visuals. '
-        'Provide a detailed prompt describing what to draw.',
+        'Your image generation extension. It is your imagination to create visuals.\n'
+        'IMPORTANT: Emit the `prompt` in **Danbooru tag format** — '
+        'comma-separated tags, weighted emphasis like `(tag:1.2)` or `(tag)`, '
+        'LoRA activations `<lora:name:weight>`, quality tags like '
+        '`masterpiece, best quality, newest`. Do not write natural-language '
+        'sentences in the prompt; tag lists produce dramatically better results '
+        'with Stable Diffusion / Illustrious / Pony checkpoints.\n'
+        'Use `style` for a brief aesthetic hint that will be appended as '
+        'quality tags (e.g. "anime", "photorealistic", "oil painting").',
     parameters: {
       'prompt': {
         'type': 'string',
-        'description': 'Detailed image generation prompt',
+        'description':
+            'Danbooru-format tag list. Required. Example: '
+            '"1girl, blue eyes, witch hat, sitting, starry sky, masterpiece, '
+            'best quality, newest,"',
         'required': true,
       },
       'style': {
         'type': 'string',
         'description':
-            'Optional style hint (e.g., photorealistic, anime, oil painting)',
+            'Optional style hint (e.g., photorealistic, anime, oil painting) — '
+            'appended to the danbooru prompt as quality tags',
+      },
+      'width': {
+        'type': 'integer',
+        'description': 'Image width in pixels. Default 720. Range 8-1536.',
+      },
+      'height': {
+        'type': 'integer',
+        'description': 'Image height in pixels. Default 1280 (portrait). Range 8-1536.',
+      },
+      'steps': {
+        'type': 'integer',
+        'description': 'Sampling steps. Default 28. Range 1-150. 20-30 is best.',
+      },
+      'cfg_scale': {
+        'type': 'number',
+        'description':
+            'Classifier-free guidance scale. Default 5. Range 1-30. 4-7 is best.',
       },
     },
   );
@@ -348,13 +377,80 @@ class CapabilityAdapter {
 
     final prompt = call.arguments['prompt'] as String? ?? '';
     final style = call.arguments['style'] as String?;
+    if (prompt.isEmpty) {
+      return ToolResult(
+        toolCallId: call.id,
+        content: 'image_generate requires a non-empty prompt.',
+        isError: true,
+      );
+    }
 
+    // 合并 style 提示到 prompt 末尾（danbooru 风格）
+    final danbooruPrompt =
+        (style != null && style.trim().isNotEmpty)
+            ? '$prompt, $style'
+            : prompt;
+
+    final width = (call.arguments['width'] as num?)?.toInt();
+    final height = (call.arguments['height'] as num?)?.toInt();
+    final steps = (call.arguments['steps'] as num?)?.toInt();
+    final cfgScale = (call.arguments['cfg_scale'] as num?)?.toDouble();
+
+    final provider = _providerFactory(llmConfig.providerId);
+
+    // 优先走原生文生图（sd_api 等）
+    if (provider is ImageGenerationProvider) {
+      try {
+        final result = await (provider as ImageGenerationProvider).generateImage(
+          config: llmConfig,
+          prompt: danbooruPrompt,
+          width: width,
+          height: height,
+          steps: steps,
+          cfgScale: cfgScale,
+        );
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        final attachment = await MediaLibrary.instance.importBytes(
+          result.bytes,
+          'sd_$ts.png',
+          forceType: MediaType.image,
+        );
+        return ToolResult(
+          toolCallId: call.id,
+          content: '[Image generated] prompt="$danbooruPrompt"',
+          generatedMedia: attachment,
+          generatedMetadata: {
+            'prompt': danbooruPrompt,
+            'originalPrompt': prompt,
+            'style': style,
+            'width': result.width,
+            'height': result.height,
+            'model': llmConfig.modelId,
+            'providerName': llmConfig.providerName,
+            'seed': result.info['seed'],
+            'steps': steps ?? result.info['steps'],
+            'cfg_scale': cfgScale ?? result.info['cfg_scale'],
+            'sampler': result.info['sampler_name'],
+            'scheduler': result.info['scheduler'],
+            'info': result.info,
+          },
+        );
+      } catch (e) {
+        debugPrint('[CapabilityAdapter] image_generate failed: $e');
+        return ToolResult(
+          toolCallId: call.id,
+          content: 'Image generation failed: $e',
+          isError: true,
+        );
+      }
+    }
+
+    // 旧路径：fallback 到 provider.chat()（保持向后兼容）
     final fullPrompt = style != null && style.isNotEmpty
         ? 'Generate an image in $style style: $prompt'
         : 'Generate an image: $prompt';
 
     try {
-      final provider = _providerFactory(llmConfig.providerId);
       final response = await provider.chat(
         config: llmConfig,
         history: [Message.user(fullPrompt)],

@@ -657,6 +657,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setDlgState) {
+            final theme = Theme.of(ctx);
             final needsApiKey = LlmProviderConfig.formatNeedsApiKey(
               selectedFormat,
             );
@@ -672,7 +673,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      children: ['openai', 'anthropic', 'ollama', 'google'].map(
+                      children: [
+                        'openai',
+                        'anthropic',
+                        'ollama',
+                        'google',
+                        'sd_api',
+                      ].map(
                         (fmt) {
                           final isSel = fmt == selectedFormat;
                           return ChoiceChip(
@@ -680,13 +687,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               LlmProviderConfig.formatDisplayName(fmt),
                             ),
                             selected: isSel,
-                            onSelected: (_) =>
-                                setDlgState(() => selectedFormat = fmt),
+                            onSelected: (_) {
+                              setDlgState(() {
+                                selectedFormat = fmt;
+                                // 用户切换到新格式时,如果 baseUrl 仍为空,自动填入默认值
+                                if (baseUrlCtrl.text.isEmpty) {
+                                  baseUrlCtrl.text =
+                                      LlmProviderConfig.defaultBaseUrlFor(fmt);
+                                }
+                              });
+                            },
                             visualDensity: VisualDensity.compact,
                           );
                         },
                       ).toList(),
                     ),
+                    if (selectedFormat == 'sd_api') ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.settingsProviderSdApiHttpWarning,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     // 名称
                     _DialogLabel(l10n.settingsProviderNameLabel),

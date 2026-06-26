@@ -258,7 +258,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsApiKeyHint => 'Enter API Key...';
 
   @override
-  String get settingsApiKeyNotNeeded => '(Ollama does not need an API Key)';
+  String get settingsApiKeyNotNeeded => '(does not need an API Key)';
 
   @override
   String get settingsApiKeyEditHint => 'Leave empty to keep current...';
@@ -986,4 +986,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workspaceOpenSettings => 'Settings';
+
+  @override
+  String get genImageBubbleGenerated => 'Generated image';
+
+  @override
+  String get genImageBubblePrompt => 'Prompt';
+
+  @override
+  String get genImageBubbleModel => 'Model';
+
+  @override
+  String get genImageBubbleCopyPrompt => 'Copy prompt';
+
+  @override
+  String get genImageBubblePromptCopied => 'Prompt copied to clipboard';
+
+  @override
+  String get genImageBubbleSaveGallery => 'Save to gallery';
+
+  @override
+  String get genImageBubbleSavedToGallery => 'Saved to gallery';
+
+  @override
+  String genImageBubbleSaveFailed(Object error) {
+    return 'Save failed: $error';
+  }
+
+  @override
+  String get genImageBubbleRegenerate => 'Vary (new seed)';
+
+  @override
+  String get genImageBubbleRegenerating => 'Varying…';
+
+  @override
+  String genImageBubbleRegenerateFailed(Object error) {
+    return 'Variation failed: $error';
+  }
+
+  @override
+  String get genImageBubbleDetails => 'Details';
+
+  @override
+  String get genImageBubbleSeed => 'Seed';
+
+  @override
+  String get genImageBubbleSteps => 'Steps';
+
+  @override
+  String get genImageBubbleCfg => 'CFG';
+
+  @override
+  String get genImageBubbleSize => 'Size';
+
+  @override
+  String get genImageBubbleFullscreen => 'Generated image';
+
+  @override
+  String get genImageBubbleError => 'Image generation failed';
+
+  @override
+  String get genImageBubblePhaseCanvas => 'Setting up the canvas';
+
+  @override
+  String get genImageBubblePhaseComposing => 'Composing the image';
+
+  @override
+  String get genImageBubblePhaseDetails => 'Adding some details';
+
+  @override
+  String get genImageBubblePhaseAlmostDone => 'Almost done';
+
+  @override
+  String get genImageBubbleRegenerateDisabled => 'Vary is only available for images produced by an image-generation provider';
+
+  @override
+  String get settingsProviderSdApi => 'Stable Diffusion';
+
+  @override
+  String get settingsProviderSdApiHttpWarning => 'Note: the SD(A1111 and its fork) server typically runs on plain HTTP. Browsers may block mixed content — desktop/mobile is fine.';
+
+  @override
+  String get modelEditGenerationParamsTitle => 'Stable Diffusion generation parameters';
+
+  @override
+  String get modelEditGenerationParamsSubtitle => 'Stored per model. Sampler / scheduler / checkpoint vary by checkpoint — set once and forget.';
+
+  @override
+  String get modelEditGenParamSampler => 'Sampler name';
+
+  @override
+  String get modelEditGenParamScheduler => 'Scheduler';
+
+  @override
+  String get modelEditGenParamCheckpoint => 'Checkpoint name';
+
+  @override
+  String get modelEditGenParamEnableHr => 'Enable Hires fix';
+
+  @override
+  String get modelEditGenParamHrScale => 'Hires scale';
+
+  @override
+  String get modelEditGenParamHrUpscaler => 'Hires upscaler';
+
+  @override
+  String get modelEditGenParamDenoisingStrength => 'Denoising strength';
+
+  @override
+  String get modelEditGenParamRestoreFaces => 'Restore faces';
+
+  @override
+  String get modelEditGenParamTiling => 'Tiling';
 }

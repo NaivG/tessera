@@ -8,6 +8,7 @@ import '../llm/provider_factory.dart';
 import '../memory/memory.dart';
 import '../plugin/plugin.dart';
 import '../services/conversation_service.dart';
+import '../services/media_library.dart';
 import '../utils/json_extractor.dart';
 import '../utils/plan_parser.dart';
 import 'context_provider.dart';
@@ -1790,6 +1791,25 @@ Wrap the plan JSON in a ```json code block.''';
     if (toolCalls.isEmpty) return false;
     debugPrint('[ChatNotifier] _handleToolCallsAndContinue: count=${toolCalls.length}');
 
+    // Phase 0: 如果包含 image_generate 工具调用，提前把 metadata 标记为
+    // generated_image（pending 状态），让 ChatContentView 立刻把消息路由到
+    // GeneratedImageBubble 显示 4 阶段动画，而不是停留在普通 ChatBubble。
+    final hasImageGenerate =
+        toolCalls.any((tc) => tc.name == 'image_generate');
+    if (hasImageGenerate) {
+      _updateConversationById(convId, (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == assistantId) {
+            final meta = Map<String, dynamic>.from(m.metadata ?? const {});
+            meta['type'] = 'generated_image';
+            meta['pendingImageGeneration'] = true;
+            return m.copyWith(metadata: meta);
+          }
+          return m;
+        }).toList(),
+      ));
+    }
+
     // Phase 1: 运行时参数校验（validateAll 同时处理未注册工具 + schema 不匹配）
     final batchResult = _toolCallValidator.validateAll(toolCalls, _toolRegistry);
 
@@ -1816,6 +1836,35 @@ Wrap the plan JSON in a ```json code block.''';
         return m;
       }).toList(),
     ));
+
+    // Phase 3.5: 把 image_generate 产生的媒体附件写回发起调用的 assistant 消息
+    // (由 GeneratedImageBubble 通过 metadata.type == 'generated_image' 渲染)
+    for (final result in allResults) {
+      if (result.generatedMedia is MediaAttachment) {
+        final att = result.generatedMedia as MediaAttachment;
+        _updateConversationById(convId, (conv) => conv.copyWith(
+          messages: conv.messages.map((m) {
+            if (m.id == assistantId) {
+              final existingAtt =
+                  List<MediaAttachment>.from(m.mediaAttachments ?? const []);
+              existingAtt.add(att);
+              final meta = Map<String, dynamic>.from(m.metadata ?? const {});
+              meta['type'] = 'generated_image';
+              meta['pendingImageGeneration'] = false;
+              meta['generatedImageLibraryId'] = att.libraryId;
+              if (result.generatedMetadata != null) {
+                meta['generatedImage'] = result.generatedMetadata;
+              }
+              return m.copyWith(
+                mediaAttachments: existingAtt,
+                metadata: meta,
+              );
+            }
+            return m;
+          }).toList(),
+        ));
+      }
+    }
 
     _updateConversationById(convId, (conv) {
       final newMessages = [...conv.messages];
@@ -1849,6 +1898,124 @@ Wrap the plan JSON in a ```json code block.''';
       await _sendNonStreaming(convId, newAssistantId);
     }
     return true;
+  }
+
+  // ── 生成图片重生成（相同 prompt + 新 seed） ──
+
+  /// 重新生成"生成图片"气泡中的图片：相同 prompt 与参数，但用新随机 seed
+  ///
+  /// 找到对应 message → 调 SD provider → 导入新 bytes →
+  /// 追加到该消息的 `mediaAttachments` 末尾（历史保留），并把 metadata 中
+  /// `generatedImageLibraryId` 指向最新一张。
+  Future<void> regenerateGeneratedImage(
+    String convId,
+    String messageId,
+  ) async {
+    final conv = state.conversationsCache[convId];
+    if (conv == null) return;
+
+    final msgIndex = conv.messages.indexWhere((m) => m.id == messageId);
+    if (msgIndex < 0) return;
+    final msg = conv.messages[msgIndex];
+
+    final meta = msg.metadata;
+    if (meta == null || meta['type'] != 'generated_image') return;
+    final generated = meta['generatedImage'] as Map<String, dynamic>?;
+    if (generated == null) return;
+
+    // 找到该消息里 image_generate 工具调用的 slot，重新构建 LlmConfig
+    final imageTc = msg.toolCalls?.firstWhere(
+      (tc) => tc.name == 'image_generate',
+      orElse: () => ToolCall(id: '', name: '', arguments: const {}),
+    );
+    if (imageTc == null || imageTc.id.isEmpty) {
+      debugPrint('[ChatNotifier] regenerateGeneratedImage: no image_generate toolCall');
+      return;
+    }
+
+    // 从 settings 里取回原 slot 配置
+    final settings = ref.read(settingsProvider);
+    final modelSelection = settings.modelSelectionConfig;
+    final slot = modelSelection.outputModalities[ModelType.image];
+    if (slot == null) return;
+    final llmConfig = slot.buildConfig(settings);
+    if (llmConfig == null) return;
+
+    final provider = ProviderFactory.get(llmConfig.providerId);
+    if (provider is! ImageGenerationProvider) return;
+    final imageProvider = provider as ImageGenerationProvider;
+
+    // 标记 regenerating=true（气泡据此显示 loading）
+    _updateConversationById(convId, (conv) => conv.copyWith(
+      messages: conv.messages.map((m) {
+        if (m.id == messageId) {
+          final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+          newMeta['regenerating'] = true;
+          return m.copyWith(metadata: newMeta);
+        }
+        return m;
+      }).toList(),
+    ));
+
+    try {
+      final result = await imageProvider.generateImage(
+        config: llmConfig,
+        prompt: generated['prompt'] as String? ??
+            generated['originalPrompt'] as String? ??
+            '',
+        negativePrompt: null,
+        width: (generated['width'] as num?)?.toInt(),
+        height: (generated['height'] as num?)?.toInt(),
+        steps: (generated['steps'] as num?)?.toInt(),
+        cfgScale: (generated['cfg_scale'] as num?)?.toDouble(),
+        // 显式不传 seed — SD 端会随机
+      );
+
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final att = await MediaLibrary.instance.importBytes(
+        result.bytes,
+        'sd_$ts.png',
+        forceType: MediaType.image,
+      );
+
+      final newGenerated = Map<String, dynamic>.from(generated);
+      newGenerated['seed'] = result.info['seed'];
+      newGenerated['info'] = result.info;
+      newGenerated['regeneratedAt'] = DateTime.now().toIso8601String();
+
+      _updateConversationById(convId, (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == messageId) {
+            final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+            newMeta['regenerating'] = false;
+            newMeta['generatedImageLibraryId'] = att.libraryId;
+            newMeta['generatedImage'] = newGenerated;
+            final newAtts =
+                List<MediaAttachment>.from(m.mediaAttachments ?? const [])
+                  ..add(att);
+            return m.copyWith(
+              mediaAttachments: newAtts,
+              metadata: newMeta,
+            );
+          }
+          return m;
+        }).toList(),
+      ));
+    } catch (e) {
+      debugPrint('[ChatNotifier] regenerateGeneratedImage failed: $e');
+      // 清除 regenerating 标志
+      _updateConversationById(convId, (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == messageId) {
+            final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+            newMeta['regenerating'] = false;
+            newMeta['regenerateError'] = e.toString();
+            return m.copyWith(metadata: newMeta);
+          }
+          return m;
+        }).toList(),
+      ));
+    }
   }
 
   // ── 流完成 ──

@@ -57,6 +57,9 @@ class ModelSlot {
       baseUrl: (provider.baseUrl as String?)?.isNotEmpty == true
           ? provider.baseUrl as String
           : null,
+      extra: model.generationParams == null
+          ? const <String, dynamic>{}
+          : Map<String, dynamic>.from(model.generationParams as Map),
     );
   }
 

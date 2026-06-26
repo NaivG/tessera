@@ -6,6 +6,7 @@ import 'package:tessera/l10n/app_localizations.dart';
 import '../../core/core.dart';
 import '../../providers/providers.dart';
 import 'chat_bubble.dart';
+import 'generated_image_bubble.dart';
 import 'message_input.dart';
 import 'plan_block.dart';
 import 'processing_block.dart';
@@ -92,6 +93,25 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
                         summary: msg.metadata!['summary'] as String?,
                         onJumpToSession: (id) =>
                             ref.read(chatProvider.notifier).switchSession(id),
+                      );
+                    }
+
+                    // 生成图片消息 — 走专门气泡
+                    // pendingImageGeneration=true: 4 阶段动画
+                    // generatedImageLibraryId set: 大图 + 工具栏 + 详情
+                    if (msg.metadata?['type'] == 'generated_image' &&
+                        (msg.metadata?['pendingImageGeneration'] == true ||
+                            msg.metadata?['generatedImageLibraryId'] != null)) {
+                      final convId = data.conversation?.id;
+                      return GeneratedImageBubble(
+                        key: ValueKey(msg.id),
+                        message: msg,
+                        onRegenerate: (convId == null ||
+                                msg.metadata?['generatedImageLibraryId'] == null)
+                            ? null
+                            : () => ref
+                                .read(chatProvider.notifier)
+                                .regenerateGeneratedImage(convId, msg.id),
                       );
                     }
 

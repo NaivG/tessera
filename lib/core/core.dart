@@ -1,5 +1,6 @@
 // 核心导出
 export 'llm_provider.dart';
+export 'image_generation_provider.dart';
 export '../cache/cache.dart';
 export 'tool_registry.dart';
 export 'capability_adapter.dart';

@@ -197,9 +197,23 @@ class ToolResult {
   /// 是否为错误结果
   final bool isError;
 
+  /// 工具执行过程中产生的媒体附件（目前仅 image_generate 工具使用）
+  ///
+  /// 设置后，调用方（ChatNotifier）会把这个附件附加回发起调用的
+  /// assistant 消息上，并切换为生成图片气泡渲染。
+  /// 字段类型故意用 dynamic 以避免在 tool.dart 里反向依赖 media_attachment.dart；
+  /// 调用方做类型校验。
+  final dynamic generatedMedia;
+
+  /// 与 [generatedMedia] 配套的元数据（prompt / model / seed / 尺寸等），
+  /// 同样会写入 assistant 消息的 metadata.generatedImage 字段。
+  final Map<String, dynamic>? generatedMetadata;
+
   const ToolResult({
     required this.toolCallId,
     required this.content,
     this.isError = false,
+    this.generatedMedia,
+    this.generatedMetadata,
   });
 }

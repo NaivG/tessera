@@ -55,6 +55,7 @@ class LlmProviderConfig {
       'anthropic' => 'Anthropic',
       'ollama' => 'Ollama',
       'google' => 'Google AI',
+      'sd_api' => 'Stable Diffusion',
       _ => format,
     };
   }
@@ -66,16 +67,23 @@ class LlmProviderConfig {
       'anthropic' => 'https://api.anthropic.com',
       'google' => 'https://generativelanguage.googleapis.com',
       'ollama' => 'http://localhost:11434',
+      'sd_api' => 'http://127.0.0.1:7860',
       _ => '',
     };
   }
 
-  /// 格式是否需要 API Key（Ollama 不需要）
+  /// 格式是否需要 API Key（Ollama / SD 都不需要）
   static bool formatNeedsApiKey(String format) {
     return switch (format) {
       'ollama' => false,
+      'sd_api' => false,
       _ => true,
     };
+  }
+
+  /// 格式是否仅支持图片生成（不能作为主 LLM）
+  static bool formatIsImageOnly(String format) {
+    return format == 'sd_api';
   }
 
   /// 复制并修改部分字段

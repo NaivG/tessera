@@ -103,7 +103,7 @@
   "settingsApiKey": "API Key",
   "settingsApiKeyOptional": "API Key（无需）",
   "settingsApiKeyHint": "输入 API Key...",
-  "settingsApiKeyNotNeeded": "(Ollama 不需要 API Key)",
+  "settingsApiKeyNotNeeded": "(不需要 API Key)",
   "settingsApiKeyEditHint": "留空不修改...",
   "settingsProviderAdd": "添加",
 
@@ -440,5 +440,49 @@
   "workspaceApprovalDeny": "拒绝",
   "workspaceApprovalAllow": "允许",
   "workspaceUnsupportedPlatform": "当前平台不支持工作空间功能。",
-  "workspaceOpenSettings": "设置"
+  "workspaceOpenSettings": "设置",
+
+  "genImageBubbleGenerated": "生成的图片",
+  "genImageBubblePrompt": "提示词",
+  "genImageBubbleModel": "模型",
+  "genImageBubbleCopyPrompt": "复制提示词",
+  "genImageBubblePromptCopied": "已复制到剪贴板",
+  "genImageBubbleSaveGallery": "保存到相册",
+  "genImageBubbleSavedToGallery": "已保存到相册",
+  "genImageBubbleSaveFailed": "保存失败：{error}",
+  "@genImageBubbleSaveFailed": {
+    "placeholders": { "error": {} }
+  },
+  "genImageBubbleRegenerate": "再生成（新种子）",
+  "genImageBubbleRegenerating": "再生成中…",
+  "genImageBubbleRegenerateFailed": "再生成失败：{error}",
+  "@genImageBubbleRegenerateFailed": {
+    "placeholders": { "error": {} }
+  },
+  "genImageBubbleDetails": "详细信息",
+  "genImageBubbleSeed": "种子",
+  "genImageBubbleSteps": "步数",
+  "genImageBubbleCfg": "CFG",
+  "genImageBubbleSize": "尺寸",
+  "genImageBubbleFullscreen": "生成的图片",
+  "genImageBubbleError": "图片生成失败",
+  "genImageBubblePhaseCanvas": "正在准备画布",
+  "genImageBubblePhaseComposing": "正在构图",
+  "genImageBubblePhaseDetails": "正在添加细节",
+  "genImageBubblePhaseAlmostDone": "即将完成",
+  "genImageBubbleRegenerateDisabled": "再生成仅对图片生成 provider 产出的图片有效",
+
+  "settingsProviderSdApi": "Stable Diffusion",
+  "settingsProviderSdApiHttpWarning": "注意：SD(A1111及延申) 服务通常使用明文 HTTP，浏览器可能阻止混合内容，桌面/移动端无影响。",
+  "modelEditGenerationParamsTitle": "Stable Diffusion 生成参数",
+  "modelEditGenerationParamsSubtitle": "按模型保存。采样器/调度器/checkpoint 由 checkpoint 决定，设置一次即可。",
+  "modelEditGenParamSampler": "采样器",
+  "modelEditGenParamScheduler": "调度器",
+  "modelEditGenParamCheckpoint": "Checkpoint 名称",
+  "modelEditGenParamEnableHr": "启用 Hires fix",
+  "modelEditGenParamHrScale": "Hires 缩放",
+  "modelEditGenParamHrUpscaler": "Hires Upscaler",
+  "modelEditGenParamDenoisingStrength": "降噪强度 (denoising strength)",
+  "modelEditGenParamRestoreFaces": "面部修复",
+  "modelEditGenParamTiling": "平铺"
 }

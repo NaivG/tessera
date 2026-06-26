@@ -258,7 +258,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsApiKeyHint => '输入 API Key...';
 
   @override
-  String get settingsApiKeyNotNeeded => '(Ollama 不需要 API Key)';
+  String get settingsApiKeyNotNeeded => '(不需要 API Key)';
 
   @override
   String get settingsApiKeyEditHint => '留空不修改...';
@@ -986,4 +986,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceOpenSettings => '设置';
+
+  @override
+  String get genImageBubbleGenerated => '生成的图片';
+
+  @override
+  String get genImageBubblePrompt => '提示词';
+
+  @override
+  String get genImageBubbleModel => '模型';
+
+  @override
+  String get genImageBubbleCopyPrompt => '复制提示词';
+
+  @override
+  String get genImageBubblePromptCopied => '已复制到剪贴板';
+
+  @override
+  String get genImageBubbleSaveGallery => '保存到相册';
+
+  @override
+  String get genImageBubbleSavedToGallery => '已保存到相册';
+
+  @override
+  String genImageBubbleSaveFailed(Object error) {
+    return '保存失败：$error';
+  }
+
+  @override
+  String get genImageBubbleRegenerate => '再生成（新种子）';
+
+  @override
+  String get genImageBubbleRegenerating => '再生成中…';
+
+  @override
+  String genImageBubbleRegenerateFailed(Object error) {
+    return '再生成失败：$error';
+  }
+
+  @override
+  String get genImageBubbleDetails => '详细信息';
+
+  @override
+  String get genImageBubbleSeed => '种子';
+
+  @override
+  String get genImageBubbleSteps => '步数';
+
+  @override
+  String get genImageBubbleCfg => 'CFG';
+
+  @override
+  String get genImageBubbleSize => '尺寸';
+
+  @override
+  String get genImageBubbleFullscreen => '生成的图片';
+
+  @override
+  String get genImageBubbleError => '图片生成失败';
+
+  @override
+  String get genImageBubblePhaseCanvas => '正在准备画布';
+
+  @override
+  String get genImageBubblePhaseComposing => '正在构图';
+
+  @override
+  String get genImageBubblePhaseDetails => '正在添加细节';
+
+  @override
+  String get genImageBubblePhaseAlmostDone => '即将完成';
+
+  @override
+  String get genImageBubbleRegenerateDisabled => '再生成仅对图片生成 provider 产出的图片有效';
+
+  @override
+  String get settingsProviderSdApi => 'Stable Diffusion';
+
+  @override
+  String get settingsProviderSdApiHttpWarning => '注意：SD(A1111及延申) 服务通常使用明文 HTTP，浏览器可能阻止混合内容，桌面/移动端无影响。';
+
+  @override
+  String get modelEditGenerationParamsTitle => 'Stable Diffusion 生成参数';
+
+  @override
+  String get modelEditGenerationParamsSubtitle => '按模型保存。采样器/调度器/checkpoint 由 checkpoint 决定，设置一次即可。';
+
+  @override
+  String get modelEditGenParamSampler => '采样器';
+
+  @override
+  String get modelEditGenParamScheduler => '调度器';
+
+  @override
+  String get modelEditGenParamCheckpoint => 'Checkpoint 名称';
+
+  @override
+  String get modelEditGenParamEnableHr => '启用 Hires fix';
+
+  @override
+  String get modelEditGenParamHrScale => 'Hires 缩放';
+
+  @override
+  String get modelEditGenParamHrUpscaler => 'Hires Upscaler';
+
+  @override
+  String get modelEditGenParamDenoisingStrength => '降噪强度 (denoising strength)';
+
+  @override
+  String get modelEditGenParamRestoreFaces => '面部修复';
+
+  @override
+  String get modelEditGenParamTiling => '平铺';
 }

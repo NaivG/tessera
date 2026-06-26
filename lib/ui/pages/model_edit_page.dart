@@ -619,6 +619,7 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
   /// 单个模型卡片
   Widget _buildModelCard(ThemeData theme, ModelInfo model) {
     final l10n = AppLocalizations.of(context)!;
+    final isSd = _config.format == 'sd_api';
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -647,9 +648,30 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  if (isSd && model.generationParams != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _genParamsSummary(model.generationParams!),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
+            // SD 专属：编辑生成参数
+            if (isSd)
+              IconButton(
+                icon: Icon(
+                  Icons.tune,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                onPressed: () => _onEditGenParams(model),
+                tooltip: l10n.modelEditGenerationParamsTitle,
+                visualDensity: VisualDensity.compact,
+              ),
             // 操作按钮
             IconButton(
               icon: Icon(
@@ -665,6 +687,247 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
         ),
       ),
     );
+  }
+
+  /// 概要显示已配置的 SD 参数
+  String _genParamsSummary(Map<String, dynamic> params) {
+    final bits = <String>[];
+    final cp = params['checkpoint_name'] as String?;
+    if (cp != null && cp.isNotEmpty) bits.add(cp);
+    final sampler = params['sampler_name'] as String?;
+    if (sampler != null && sampler.isNotEmpty) bits.add(sampler);
+    final sched = params['scheduler'] as String?;
+    if (sched != null && sched.isNotEmpty) bits.add(sched);
+    if (params['enable_hr'] == true) {
+      final ds = params['denoising_strength'];
+      final dsStr = ds is num ? ds.toStringAsFixed(2) : null;
+      final hrLabel = dsStr != null
+          ? 'HR×${params['hr_scale'] ?? 2}·DS $dsStr'
+          : 'HR×${params['hr_scale'] ?? 2}';
+      bits.add(hrLabel);
+    }
+    return bits.join(' · ');
+  }
+
+  /// 弹出 SD 生成参数编辑对话框
+  Future<void> _onEditGenParams(ModelInfo model) async {
+    final l10n = AppLocalizations.of(context)!;
+    final initial = Map<String, dynamic>.from(model.generationParams ?? const {});
+    // 用 Local clone 以便取消时不写入
+    final draft = Map<String, dynamic>.from(initial);
+
+    final samplerCtrl = TextEditingController(
+      text: initial['sampler_name']?.toString() ?? 'Euler',
+    );
+    final schedulerCtrl = TextEditingController(
+      text: initial['scheduler']?.toString() ?? 'Automatic',
+    );
+    final checkpointCtrl = TextEditingController(
+      text: initial['checkpoint_name']?.toString() ?? '',
+    );
+    final hrScaleCtrl = TextEditingController(
+      text: (initial['hr_scale'] ?? 2).toString(),
+    );
+    final hrUpscalerCtrl = TextEditingController(
+      text: initial['hr_upscaler']?.toString() ?? 'R-ESRGAN 4x+ Anime6B',
+    );
+    final denoisingStrengthCtrl = TextEditingController(
+      text: (initial['denoising_strength'] ?? 0.5).toString(),
+    );
+    var enableHr = initial['enable_hr'] == true;
+    var restoreFaces = initial['restore_faces'] == true;
+    var tiling = initial['tiling'] == true;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return StatefulBuilder(
+          builder: (ctx, setDlgState) {
+            return AlertDialog(
+              title: Text(l10n.modelEditGenerationParamsTitle),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.modelEditGenerationParamsSubtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _DialogLabel(l10n.modelEditGenParamCheckpoint),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: checkpointCtrl,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        hintText: 'e.g. waiIllustriousSDXL_v170',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _DialogLabel(l10n.modelEditGenParamSampler),
+                              const SizedBox(height: 4),
+                              TextField(
+                                controller: samplerCtrl,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _DialogLabel(l10n.modelEditGenParamScheduler),
+                              const SizedBox(height: 4),
+                              TextField(
+                                controller: schedulerCtrl,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.modelEditGenParamEnableHr),
+                      value: enableHr,
+                      onChanged: (v) => setDlgState(() => enableHr = v),
+                    ),
+                    if (enableHr) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DialogLabel(l10n.modelEditGenParamHrScale),
+                                const SizedBox(height: 4),
+                                TextField(
+                                  controller: hrScaleCtrl,
+                                  keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DialogLabel(l10n.modelEditGenParamHrUpscaler),
+                                const SizedBox(height: 4),
+                                TextField(
+                                  controller: hrUpscalerCtrl,
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _DialogLabel(l10n.modelEditGenParamDenoisingStrength),
+                      const SizedBox(height: 4),
+                      TextField(
+                        controller: denoisingStrengthCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                          hintText: '0.0 – 1.0 (default 0.5)',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.modelEditGenParamRestoreFaces),
+                      value: restoreFaces,
+                      onChanged: (v) => setDlgState(() => restoreFaces = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.modelEditGenParamTiling),
+                      value: tiling,
+                      onChanged: (v) => setDlgState(() => tiling = v),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(l10n.commonCancel),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    draft['sampler_name'] = samplerCtrl.text.trim();
+                    draft['scheduler'] = schedulerCtrl.text.trim();
+                    draft['checkpoint_name'] = checkpointCtrl.text.trim();
+                    draft['enable_hr'] = enableHr;
+                    draft['restore_faces'] = restoreFaces;
+                    draft['tiling'] = tiling;
+                    if (enableHr) {
+                      draft['hr_scale'] =
+                          double.tryParse(hrScaleCtrl.text.trim()) ?? 2;
+                      draft['hr_upscaler'] = hrUpscalerCtrl.text.trim();
+                      draft['denoising_strength'] =
+                          double.tryParse(denoisingStrengthCtrl.text.trim()) ??
+                              0.5;
+                    } else {
+                      draft.remove('hr_scale');
+                      draft.remove('hr_upscaler');
+                      draft.remove('denoising_strength');
+                    }
+                    Navigator.pop(ctx, draft);
+                  },
+                  child: Text(l10n.commonSave),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (result != null) {
+      final updated = model.copyWith(generationParams: result);
+      await ref
+          .read(settingsProvider.notifier)
+          .updateModel(widget.providerId, model.uid, updated);
+    }
   }
 
   /// 模型类型对应的小图标

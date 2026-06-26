@@ -584,7 +584,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsApiKeyNotNeeded.
   ///
   /// In en, this message translates to:
-  /// **'(Ollama does not need an API Key)'**
+  /// **'(does not need an API Key)'**
   String get settingsApiKeyNotNeeded;
 
   /// No description provided for @settingsApiKeyEditHint.
@@ -1936,6 +1936,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get workspaceOpenSettings;
+
+  /// No description provided for @genImageBubbleGenerated.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated image'**
+  String get genImageBubbleGenerated;
+
+  /// No description provided for @genImageBubblePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt'**
+  String get genImageBubblePrompt;
+
+  /// No description provided for @genImageBubbleModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get genImageBubbleModel;
+
+  /// No description provided for @genImageBubbleCopyPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy prompt'**
+  String get genImageBubbleCopyPrompt;
+
+  /// No description provided for @genImageBubblePromptCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt copied to clipboard'**
+  String get genImageBubblePromptCopied;
+
+  /// No description provided for @genImageBubbleSaveGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to gallery'**
+  String get genImageBubbleSaveGallery;
+
+  /// No description provided for @genImageBubbleSavedToGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to gallery'**
+  String get genImageBubbleSavedToGallery;
+
+  /// No description provided for @genImageBubbleSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed: {error}'**
+  String genImageBubbleSaveFailed(Object error);
+
+  /// No description provided for @genImageBubbleRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Vary (new seed)'**
+  String get genImageBubbleRegenerate;
+
+  /// No description provided for @genImageBubbleRegenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Varying…'**
+  String get genImageBubbleRegenerating;
+
+  /// No description provided for @genImageBubbleRegenerateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Variation failed: {error}'**
+  String genImageBubbleRegenerateFailed(Object error);
+
+  /// No description provided for @genImageBubbleDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get genImageBubbleDetails;
+
+  /// No description provided for @genImageBubbleSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seed'**
+  String get genImageBubbleSeed;
+
+  /// No description provided for @genImageBubbleSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get genImageBubbleSteps;
+
+  /// No description provided for @genImageBubbleCfg.
+  ///
+  /// In en, this message translates to:
+  /// **'CFG'**
+  String get genImageBubbleCfg;
+
+  /// No description provided for @genImageBubbleSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get genImageBubbleSize;
+
+  /// No description provided for @genImageBubbleFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated image'**
+  String get genImageBubbleFullscreen;
+
+  /// No description provided for @genImageBubbleError.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation failed'**
+  String get genImageBubbleError;
+
+  /// No description provided for @genImageBubblePhaseCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up the canvas'**
+  String get genImageBubblePhaseCanvas;
+
+  /// No description provided for @genImageBubblePhaseComposing.
+  ///
+  /// In en, this message translates to:
+  /// **'Composing the image'**
+  String get genImageBubblePhaseComposing;
+
+  /// No description provided for @genImageBubblePhaseDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding some details'**
+  String get genImageBubblePhaseDetails;
+
+  /// No description provided for @genImageBubblePhaseAlmostDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost done'**
+  String get genImageBubblePhaseAlmostDone;
+
+  /// No description provided for @genImageBubbleRegenerateDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Vary is only available for images produced by an image-generation provider'**
+  String get genImageBubbleRegenerateDisabled;
+
+  /// No description provided for @settingsProviderSdApi.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable Diffusion'**
+  String get settingsProviderSdApi;
+
+  /// No description provided for @settingsProviderSdApiHttpWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: the SD(A1111 and its fork) server typically runs on plain HTTP. Browsers may block mixed content — desktop/mobile is fine.'**
+  String get settingsProviderSdApiHttpWarning;
+
+  /// No description provided for @modelEditGenerationParamsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable Diffusion generation parameters'**
+  String get modelEditGenerationParamsTitle;
+
+  /// No description provided for @modelEditGenerationParamsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored per model. Sampler / scheduler / checkpoint vary by checkpoint — set once and forget.'**
+  String get modelEditGenerationParamsSubtitle;
+
+  /// No description provided for @modelEditGenParamSampler.
+  ///
+  /// In en, this message translates to:
+  /// **'Sampler name'**
+  String get modelEditGenParamSampler;
+
+  /// No description provided for @modelEditGenParamScheduler.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduler'**
+  String get modelEditGenParamScheduler;
+
+  /// No description provided for @modelEditGenParamCheckpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkpoint name'**
+  String get modelEditGenParamCheckpoint;
+
+  /// No description provided for @modelEditGenParamEnableHr.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Hires fix'**
+  String get modelEditGenParamEnableHr;
+
+  /// No description provided for @modelEditGenParamHrScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Hires scale'**
+  String get modelEditGenParamHrScale;
+
+  /// No description provided for @modelEditGenParamHrUpscaler.
+  ///
+  /// In en, this message translates to:
+  /// **'Hires upscaler'**
+  String get modelEditGenParamHrUpscaler;
+
+  /// No description provided for @modelEditGenParamDenoisingStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Denoising strength'**
+  String get modelEditGenParamDenoisingStrength;
+
+  /// No description provided for @modelEditGenParamRestoreFaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore faces'**
+  String get modelEditGenParamRestoreFaces;
+
+  /// No description provided for @modelEditGenParamTiling.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiling'**
+  String get modelEditGenParamTiling;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

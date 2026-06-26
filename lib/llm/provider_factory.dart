@@ -1,8 +1,9 @@
 import '../core/llm_provider.dart';
-import 'openai_provider.dart';
 import 'anthropic_provider.dart';
-import 'ollama_provider.dart';
 import 'google_provider.dart';
+import 'ollama_provider.dart';
+import 'openai_provider.dart';
+import 'sd_api_provider.dart';
 
 /// 提供商工厂 — 根据 providerId 返回对应的 LlmProvider 实例
 class ProviderFactory {
@@ -19,6 +20,7 @@ class ProviderFactory {
       'anthropic' => AnthropicProvider(),
       'ollama' => OllamaProvider(),
       'google' => GoogleProvider(),
+      'sd_api' => SdApiProvider(),
       _ => throw ArgumentError('Unsupported provider: $providerId'),
     };
   }
@@ -29,10 +31,17 @@ class ProviderFactory {
     AnthropicProvider(),
     OllamaProvider(),
     GoogleProvider(),
+    SdApiProvider(),
   ];
 
   /// 检查 providerId 是否受支持
   static bool isSupported(String providerId) {
-    return ['openai', 'anthropic', 'ollama', 'google'].contains(providerId);
+    return const [
+      'openai',
+      'anthropic',
+      'ollama',
+      'google',
+      'sd_api',
+    ].contains(providerId);
   }
 }

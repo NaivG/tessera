@@ -347,6 +347,27 @@ class SettingsNotifier extends Notifier<SettingsData> {
     await _persistConfigs(newList);
   }
 
+  /// 替换指定模型（按 [modelUid] 匹配）。
+  ///
+  /// - 用于编辑模型元数据（类型、标签、上下文窗口、SD 生成参数等）。
+  /// - 传入的 [ModelInfo] 应当保留原始 `uid`（一般来自被替换的旧实例）。
+  /// - 若找不到匹配 [modelUid] 的现有模型，则静默忽略。
+  Future<void> updateModel(
+    String providerId,
+    String modelUid,
+    ModelInfo updated,
+  ) async {
+    final index = _findProviderIndex(providerId);
+    if (index < 0) return;
+    final newList = [...state.providerConfigs];
+    final models = newList[index].models;
+    final mi = models.indexWhere((m) => m.uid == modelUid);
+    if (mi < 0) return;
+    models[mi] = updated;
+    state = state.copyWith(providerConfigs: newList);
+    await _persistConfigs(newList);
+  }
+
   // ---------------------------------------------------------------------------
   // 主题
   // ---------------------------------------------------------------------------

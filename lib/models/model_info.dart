@@ -83,6 +83,8 @@ enum ModelTag {
 /// [uid] 是实例唯一标识（UUID），用于可靠地引用此模型实例；
 /// [id] 是模型标识符（如 "gpt-4o"）。
 /// [contextWindow] 是可选的上下文窗口 Token 数，null 时使用内置默认值表。
+/// [generationParams] 是模型专属的生成参数（如 SD 的 sampler / scheduler /
+/// checkpoint / upscaler 等），运行时由 [LlmConfig.extra] 携带给 provider。
 /// JSON 序列化格式：
 /// ```json
 /// {
@@ -90,7 +92,8 @@ enum ModelTag {
 ///   "id": "gpt-4o",
 ///   "type": "text",
 ///   "tags": ["text", "vision"],
-///   "context_window": 128000
+///   "context_window": 128000,
+///   "generation_params": {"sampler_name": "Euler", ...}
 /// }
 /// ```
 class ModelInfo {
@@ -109,12 +112,21 @@ class ModelInfo {
   /// 模型上下文窗口 Token 数（null = 使用内置默认值表）
   final int? contextWindow;
 
+  /// 模型专属生成参数
+  ///
+  /// 典型用途（Stable Diffusion）：`sampler_name` / `scheduler` /
+  /// `checkpoint_name` / `hr_upscaler` / `enable_hr` / `hr_scale` /
+  /// `denoising_strength`（HF 范畴但字段名不带 `hr_` 前缀）等。
+  /// 在运行时合并进 [LlmConfig.extra]，由 provider 读取。
+  final Map<String, dynamic>? generationParams;
+
   const ModelInfo({
     this.uid = '',
     required this.id,
     this.type = ModelType.text,
     this.tags = const [ModelTag.text],
     this.contextWindow,
+    this.generationParams,
   });
 
   // --- 便捷查询 ---
@@ -160,7 +172,9 @@ class ModelInfo {
     ModelType? type,
     List<ModelTag>? tags,
     int? contextWindow,
+    Map<String, dynamic>? generationParams,
     bool clearContextWindow = false,
+    bool clearGenerationParams = false,
   }) {
     return ModelInfo(
       uid: uid ?? this.uid,
@@ -169,6 +183,12 @@ class ModelInfo {
       tags: tags ?? List<ModelTag>.from(this.tags),
       contextWindow:
           clearContextWindow ? null : (contextWindow ?? this.contextWindow),
+      generationParams: clearGenerationParams
+          ? null
+          : (generationParams ??
+                (this.generationParams == null
+                    ? null
+                    : Map<String, dynamic>.from(this.generationParams!))),
     );
   }
 
@@ -191,6 +211,8 @@ class ModelInfo {
         type: _parseModelType(json['type']),
         tags: _parseModelTags(json['tags']),
         contextWindow: json['context_window'] as int?,
+        generationParams:
+            (json['generation_params'] as Map<String, dynamic>?),
       );
     }
     throw ArgumentError('无法解析 ModelInfo: $json');
@@ -204,6 +226,8 @@ class ModelInfo {
       'type': type.name,
       'tags': tags.map((t) => t.name).toList(),
       if (contextWindow != null) 'context_window': contextWindow,
+      if (generationParams != null && generationParams!.isNotEmpty)
+        'generation_params': generationParams,
     };
   }
 
@@ -251,11 +275,25 @@ class ModelInfo {
           id == other.id &&
           type == other.type &&
           contextWindow == other.contextWindow &&
+          _mapEquals(generationParams, other.generationParams) &&
           _listEquals(tags, other.tags);
 
   @override
   int get hashCode =>
       Object.hash(id, type, contextWindow, Object.hashAll(tags));
+
+  static bool _mapEquals(
+    Map<String, dynamic>? a,
+    Map<String, dynamic>? b,
+  ) {
+    if (a == null && b == null) return true;
+    if (a == null || b == null) return false;
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || a[key] != b[key]) return false;
+    }
+    return true;
+  }
 
   static bool _listEquals<T>(List<T> a, List<T> b) {
     if (a.length != b.length) return false;
