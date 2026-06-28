@@ -199,6 +199,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
           const Divider(height: 24),
 
+          // 网络
+          _SectionHeader(l10n.settingsSectionNetwork),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: Icon(
+              Icons.public_outlined,
+              color: theme.colorScheme.primary,
+            ),
+            title: Text(l10n.settingsSectionNetwork),
+            subtitle: Text(l10n.settingsWebToolsSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.5,
+            ),
+            onTap: () {
+              Navigator.of(context).pushNamed('/web-settings');
+            },
+          ),
+
+          const Divider(height: 24),
+
           // 工作空间
           _SectionHeader(l10n.settingsSectionWorkspace),
           const SizedBox(height: 8),

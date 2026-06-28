@@ -1098,4 +1098,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelEditGenParamTiling => '平铺';
+
+  @override
+  String get settingsSectionNetwork => '网络';
+
+  @override
+  String get settingsWebToolsSubtitle => '配置网络工具的开关、允许访问的域名、默认请求参数';
+
+  @override
+  String get webSettingsTitle => '网络设置';
+
+  @override
+  String get webFetchToolToggle => '启用 web_fetch';
+
+  @override
+  String get webFetchToolToggleSubtitle => '允许模型抓取任意 HTTP/HTTPS URL 并将 HTML 转 Markdown';
+
+  @override
+  String get webSearchToolToggle => '启用 web_search';
+
+  @override
+  String get webSearchToolToggleSubtitle => '允许模型调用已配置的搜索引擎';
+
+  @override
+  String get webSearchEngineLabel => '搜索引擎';
+
+  @override
+  String get webSearchEngineSubtitle => 'web_search 当前使用的搜索引擎';
+
+  @override
+  String get webAllowlistToggle => '按域名白名单限制访问';
+
+  @override
+  String get webAllowlistToggleSubtitle => '开启后,只有匹配下列模式的域名才允许访问。私有 / 回环 IP 始终被屏蔽(SSRF 防护)';
+
+  @override
+  String get webAllowlistEmpty => '白名单为空。开启限制后将拒绝所有请求';
+
+  @override
+  String get webAllowlistAddHint => '例如 example.com 或 *.example.com';
+
+  @override
+  String get webAllowlistAdd => '添加';
+
+  @override
+  String get webAllowlistRemove => '移除';
+
+  @override
+  String get webUserAgent => '默认 User-Agent';
+
+  @override
+  String get webUserAgentHint => '工具调用未指定 user_agent 时使用';
+
+  @override
+  String get webTimeout => '默认超时 (秒)';
+
+  @override
+  String get webMaxChars => '默认最大字符数 (web_fetch)';
+
+  @override
+  String get webMaxCharsHint => '超出后会被截断并标注原始长度';
+
+  @override
+  String get webEngineOptions => '引擎参数';
+
+  @override
+  String get webEngineOptionsHint => '搜索引擎特定的查询参数(例如 Bing: mkt、cc、setlang)';
+
+  @override
+  String get webResetDefaults => '恢复默认';
+
+  @override
+  String get webResetConfirmTitle => '重置网络设置';
+
+  @override
+  String get webResetConfirm => '确定将网络的所有设置恢复为默认值吗？';
+
+  @override
+  String get webSettingsSaved => '已保存';
+
+  @override
+  String get webSettingsInvalid => '输入不合法';
+
+  @override
+  String get webTestSearchEngine => '测试';
+
+  @override
+  String get webTestSearchEngineDialogTitle => '测试搜索引擎';
+
+  @override
+  String get webTestSearchEngineQueryLabel => '测试查询';
+
+  @override
+  String get webTestSearchEngineQueryHint => '例如 test';
+
+  @override
+  String get webTestSearchEngineRun => '运行';
+
+  @override
+  String get webTestSearchEngineRunning => '运行中…';
+
+  @override
+  String get webTestSearchEngineEmpty => '无结果';
+
+  @override
+  String webTestSearchEngineError(Object error) {
+    return '测试失败：$error';
+  }
+
+  @override
+  String webTestSearchEngineResultsTitle(Object count) {
+    return '结果 ($count)：';
+  }
 }

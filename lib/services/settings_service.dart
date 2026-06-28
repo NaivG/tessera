@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/llm_provider_config.dart';
 import '../models/model_selection_config.dart';
+import '../models/web_config.dart';
 
 /// 设置服务 — 基于 shared_preferences 的用户偏好管理
 class SettingsService {
@@ -22,6 +23,7 @@ class SettingsService {
   static const _keyFableMode = 'fable_mode';
   static const _keyLocale = 'locale';
   static const _keyContextWindowOverrides = 'context_window_overrides';
+  static const _keyWebConfig = 'web_config';
 
   Future<SharedPreferences> get _store async {
     if (_prefs != null) return _prefs!;
@@ -212,6 +214,19 @@ class SettingsService {
   Future<void> setContextWindowOverrides(Map<String, int> overrides) async {
     final raw = jsonEncode(overrides);
     await (await _store).setString(_keyContextWindowOverrides, raw);
+  }
+
+  // --- Web 工具配置 (web_fetch / web_search) ---
+
+  /// 读取 WebConfig;未保存或损坏时返回空配置
+  Future<WebConfig> getWebConfig() async {
+    final raw = (await _store).getString(_keyWebConfig);
+    return WebConfig.fromRawJson(raw);
+  }
+
+  /// 保存 WebConfig(单条 JSON blob,整体覆盖)
+  Future<void> setWebConfig(WebConfig config) async {
+    await (await _store).setString(_keyWebConfig, config.toRawJson());
   }
 
   // --- 清除 ---

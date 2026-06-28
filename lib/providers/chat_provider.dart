@@ -16,6 +16,7 @@ import 'conversation_list_provider.dart';
 import 'session_provider.dart';
 import 'settings_provider.dart';
 import 'stats_provider.dart';
+import 'web_config_provider.dart';
 import 'workspace_provider.dart';
 
 // =============================================================================
@@ -274,6 +275,11 @@ class ChatNotifier extends Notifier<ChatData> {
     PluginRegistry().registerTo(_toolRegistry);
     // 工作空间工具 — 由 WorkspaceApprovalCoordinator 异步审批
     registerWorkspaceTools(_toolRegistry, confirmer: _confirmWorkspaceAction);
+    // 第一方 web 工具 — web_fetch / web_search
+    registerWebTools(
+      _toolRegistry,
+      configResolver: () => ref.read(webConfigProvider),
+    );
   }
 
   Future<void> init() async {
@@ -300,6 +306,13 @@ class ChatNotifier extends Notifier<ChatData> {
     // 工作空间工具 — 防止 configureCapabilities 清空后未重新注册
     if (!_toolRegistry.has('workspace_list')) {
       registerWorkspaceTools(_toolRegistry, confirmer: _confirmWorkspaceAction);
+    }
+    // 第一方 web 工具 — 同上
+    if (!_toolRegistry.has('web_fetch')) {
+      registerWebTools(
+        _toolRegistry,
+        configResolver: () => ref.read(webConfigProvider),
+      );
     }
 
     _initialized = true;
@@ -342,7 +355,11 @@ class ChatNotifier extends Notifier<ChatData> {
     }
 
     // 追加紧凑技能目录 + discover 使用说明
-    final skills = PluginRegistry().allSkills;
+    // 第一方技能 (web_fetch / web_search) 与插件技能合并展示
+    final skills = [
+      ...PluginRegistry().allSkills,
+      ..._discoverManager.buildFirstPartySkills(),
+    ];
     final catalog = _discoverManager.buildCompactCatalog(skills);
     if (catalog.isNotEmpty) {
       base = '$base\n\n$catalog';

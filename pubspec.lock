@@ -337,7 +337,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "0768407e6d7f76cb4423b8d19d6345285d5ec0e7"
+      resolved-ref: e0fec8b9dae9609d087139f902a4947bfe477bbb
       url: "https://github.com/hooshyar/flutter_streaming_text_markdown.git"
     source: git
     version: "1.9.0"
@@ -416,7 +416,7 @@ packages:
     source: hosted
     version: "2.0.0"
   html:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: html
       sha256: "6d1264f2dffa1b1101c25a91dff0dc2daee4c18e87cd8538729773c073dbf602"

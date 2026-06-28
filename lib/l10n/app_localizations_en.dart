@@ -1098,4 +1098,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelEditGenParamTiling => 'Tiling';
+
+  @override
+  String get settingsSectionNetwork => 'Network';
+
+  @override
+  String get settingsWebToolsSubtitle => 'Configure network tools: toggle, allowed domains, defaults';
+
+  @override
+  String get webSettingsTitle => 'Network Settings';
+
+  @override
+  String get webFetchToolToggle => 'Enable web_fetch';
+
+  @override
+  String get webFetchToolToggleSubtitle => 'Allow the model to fetch arbitrary HTTP/HTTPS URLs and convert HTML to Markdown';
+
+  @override
+  String get webSearchToolToggle => 'Enable web_search';
+
+  @override
+  String get webSearchToolToggleSubtitle => 'Allow the model to query the configured web search engine';
+
+  @override
+  String get webSearchEngineLabel => 'Search engine';
+
+  @override
+  String get webSearchEngineSubtitle => 'The active search engine for web_search';
+
+  @override
+  String get webAllowlistToggle => 'Restrict access by domain allowlist';
+
+  @override
+  String get webAllowlistToggleSubtitle => 'When enabled, only hosts matching one of the patterns below are allowed. Private/loopback IPs are always blocked (SSRF protection).';
+
+  @override
+  String get webAllowlistEmpty => 'Allowlist is empty. With restriction enabled, all requests will be rejected.';
+
+  @override
+  String get webAllowlistAddHint => 'e.g. example.com or *.example.com';
+
+  @override
+  String get webAllowlistAdd => 'Add';
+
+  @override
+  String get webAllowlistRemove => 'Remove';
+
+  @override
+  String get webUserAgent => 'Default User-Agent';
+
+  @override
+  String get webUserAgentHint => 'Used when a tool call doesn\'t specify its own user_agent';
+
+  @override
+  String get webTimeout => 'Default timeout (seconds)';
+
+  @override
+  String get webMaxChars => 'Default max chars (web_fetch)';
+
+  @override
+  String get webMaxCharsHint => 'Truncated output is annotated with the original length';
+
+  @override
+  String get webEngineOptions => 'Engine options';
+
+  @override
+  String get webEngineOptionsHint => 'Engine-specific query parameters (e.g. Bing: mkt, cc, setlang)';
+
+  @override
+  String get webResetDefaults => 'Reset to defaults';
+
+  @override
+  String get webResetConfirmTitle => 'Reset network settings';
+
+  @override
+  String get webResetConfirm => 'Reset all network settings to defaults?';
+
+  @override
+  String get webSettingsSaved => 'Saved';
+
+  @override
+  String get webSettingsInvalid => 'Invalid input';
+
+  @override
+  String get webTestSearchEngine => 'Test';
+
+  @override
+  String get webTestSearchEngineDialogTitle => 'Test search engine';
+
+  @override
+  String get webTestSearchEngineQueryLabel => 'Test query';
+
+  @override
+  String get webTestSearchEngineQueryHint => 'e.g. test';
+
+  @override
+  String get webTestSearchEngineRun => 'Run';
+
+  @override
+  String get webTestSearchEngineRunning => 'Running…';
+
+  @override
+  String get webTestSearchEngineEmpty => 'No results.';
+
+  @override
+  String webTestSearchEngineError(Object error) {
+    return 'Test failed: $error';
+  }
+
+  @override
+  String webTestSearchEngineResultsTitle(Object count) {
+    return 'Results ($count):';
+  }
 }

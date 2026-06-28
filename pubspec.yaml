@@ -51,6 +51,7 @@ dependencies:
   animated_text_kit: ^4.3.0
   # llm api
   http: ^1.6.0
+  html: ^0.15.5 # web_search / web_fetch HTML parsing (Bing results, etc.)
   crypto: ^3.0.6
   openai_dart: ^6.0.0
   anthropic_sdk_dart: ^3.0.0
@@ -84,6 +85,7 @@ dependencies:
   flutter_local_notifications: ^21.0.0
   permission_handler: ^12.0.1 # for mobile platform
   restart_app: ^1.8.3
+
 
 dev_dependencies:
   flutter_test:

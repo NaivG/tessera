@@ -139,6 +139,39 @@ Use the `discover` tool to find skills and tools by keyword, capability, or tag.
       // 注意：故意不暴露 t.parameters
     )).toList();
   }
+
+  // ---------------------------------------------------------------------------
+  // 第一方技能 — 由 Dart 代码内置、不来自任何插件的 skills
+  //
+  // 用法:ChatNotifier 把 plugin skills + 第一方 skills 合并后传入
+  // buildCompactCatalog,生成的目录就会包含这些内置能力。
+  //
+  // 使用虚拟 pluginId = 'tessera.core.<subsystem>',便于在日志/调试中区分。
+  // ---------------------------------------------------------------------------
+
+  /// 内置 web 工具技能(对应 lib/core/web_tools.dart)
+  List<PluginSkill> buildFirstPartyWebSkills() {
+    return const [
+      PluginSkill(
+        pluginId: 'tessera.core.web',
+        name: 'Web Tools',
+        description:
+            'Fetch web pages and search the public web. Use web_fetch to read a '
+            'specific URL (text/html is auto-converted to Markdown); use '
+            'web_search to query the active search engine. Configure '
+            'engine, allowed domains, and defaults in Settings → Network.',
+        tags: {'web'},
+        capabilities: {'web.fetch', 'web.search'},
+      ),
+    ];
+  }
+
+  /// 所有第一方 skills 的聚合入口,后续可加 workspace / memory 等
+  List<PluginSkill> buildFirstPartySkills() {
+    return [
+      ...buildFirstPartyWebSkills(),
+    ];
+  }
 }
 
 // =============================================================================

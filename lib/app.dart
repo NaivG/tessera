@@ -12,6 +12,7 @@ import 'ui/pages/settings_page.dart';
 import 'ui/pages/user_profile_page.dart';
 import 'ui/pages/plugin_page.dart';
 import 'ui/pages/stats_page.dart';
+import 'ui/pages/web_settings_page.dart';
 import 'ui/pages/workspace_page.dart';
 import 'ui/widgets/workspace_approval_listener.dart';
 
@@ -79,6 +80,8 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
     super.initState();
     // 异步加载设置
     ref.read(settingsProvider.notifier).load();
+    // Web 工具配置 (web_fetch / web_search 的开关 / 白名单 / 引擎等)
+    ref.read(webConfigProvider.notifier).load();
     // 工作空间的初始状态在 WorkspaceNotifier.build() 中同步从 service 读取，
     // 无需在这里显式 load()。
   }
@@ -178,6 +181,7 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
         '/plugins': (_) => const PluginPage(),
         '/stats': (_) => const StatsPage(),
         '/workspace': (_) => const WorkspacePage(),
+        '/web-settings': (_) => const WebSettingsPage(),
       },
     );
   }

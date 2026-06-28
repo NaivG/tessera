@@ -2152,6 +2152,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tiling'**
   String get modelEditGenParamTiling;
+
+  /// No description provided for @settingsSectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get settingsSectionNetwork;
+
+  /// No description provided for @settingsWebToolsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure network tools: toggle, allowed domains, defaults'**
+  String get settingsWebToolsSubtitle;
+
+  /// No description provided for @webSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Settings'**
+  String get webSettingsTitle;
+
+  /// No description provided for @webFetchToolToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable web_fetch'**
+  String get webFetchToolToggle;
+
+  /// No description provided for @webFetchToolToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the model to fetch arbitrary HTTP/HTTPS URLs and convert HTML to Markdown'**
+  String get webFetchToolToggleSubtitle;
+
+  /// No description provided for @webSearchToolToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable web_search'**
+  String get webSearchToolToggle;
+
+  /// No description provided for @webSearchToolToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the model to query the configured web search engine'**
+  String get webSearchToolToggleSubtitle;
+
+  /// No description provided for @webSearchEngineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search engine'**
+  String get webSearchEngineLabel;
+
+  /// No description provided for @webSearchEngineSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The active search engine for web_search'**
+  String get webSearchEngineSubtitle;
+
+  /// No description provided for @webAllowlistToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict access by domain allowlist'**
+  String get webAllowlistToggle;
+
+  /// No description provided for @webAllowlistToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When enabled, only hosts matching one of the patterns below are allowed. Private/loopback IPs are always blocked (SSRF protection).'**
+  String get webAllowlistToggleSubtitle;
+
+  /// No description provided for @webAllowlistEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowlist is empty. With restriction enabled, all requests will be rejected.'**
+  String get webAllowlistEmpty;
+
+  /// No description provided for @webAllowlistAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. example.com or *.example.com'**
+  String get webAllowlistAddHint;
+
+  /// No description provided for @webAllowlistAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get webAllowlistAdd;
+
+  /// No description provided for @webAllowlistRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get webAllowlistRemove;
+
+  /// No description provided for @webUserAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Default User-Agent'**
+  String get webUserAgent;
+
+  /// No description provided for @webUserAgentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when a tool call doesn\'t specify its own user_agent'**
+  String get webUserAgentHint;
+
+  /// No description provided for @webTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Default timeout (seconds)'**
+  String get webTimeout;
+
+  /// No description provided for @webMaxChars.
+  ///
+  /// In en, this message translates to:
+  /// **'Default max chars (web_fetch)'**
+  String get webMaxChars;
+
+  /// No description provided for @webMaxCharsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Truncated output is annotated with the original length'**
+  String get webMaxCharsHint;
+
+  /// No description provided for @webEngineOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine options'**
+  String get webEngineOptions;
+
+  /// No description provided for @webEngineOptionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine-specific query parameters (e.g. Bing: mkt, cc, setlang)'**
+  String get webEngineOptionsHint;
+
+  /// No description provided for @webResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get webResetDefaults;
+
+  /// No description provided for @webResetConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset network settings'**
+  String get webResetConfirmTitle;
+
+  /// No description provided for @webResetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all network settings to defaults?'**
+  String get webResetConfirm;
+
+  /// No description provided for @webSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get webSettingsSaved;
+
+  /// No description provided for @webSettingsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid input'**
+  String get webSettingsInvalid;
+
+  /// No description provided for @webTestSearchEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get webTestSearchEngine;
+
+  /// No description provided for @webTestSearchEngineDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test search engine'**
+  String get webTestSearchEngineDialogTitle;
+
+  /// No description provided for @webTestSearchEngineQueryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test query'**
+  String get webTestSearchEngineQueryLabel;
+
+  /// No description provided for @webTestSearchEngineQueryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. test'**
+  String get webTestSearchEngineQueryHint;
+
+  /// No description provided for @webTestSearchEngineRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get webTestSearchEngineRun;
+
+  /// No description provided for @webTestSearchEngineRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running…'**
+  String get webTestSearchEngineRunning;
+
+  /// No description provided for @webTestSearchEngineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No results.'**
+  String get webTestSearchEngineEmpty;
+
+  /// No description provided for @webTestSearchEngineError.
+  ///
+  /// In en, this message translates to:
+  /// **'Test failed: {error}'**
+  String webTestSearchEngineError(Object error);
+
+  /// No description provided for @webTestSearchEngineResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Results ({count}):'**
+  String webTestSearchEngineResultsTitle(Object count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
