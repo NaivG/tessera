@@ -7,6 +7,7 @@ import 'providers/providers.dart';
 import 'ui/pages/error_page.dart';
 import 'ui/pages/library_page.dart';
 import 'ui/pages/main_page.dart';
+import 'ui/pages/mcp_page.dart';
 import 'ui/pages/memory_page.dart';
 import 'ui/pages/settings_page.dart';
 import 'ui/pages/user_profile_page.dart';
@@ -82,6 +83,8 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
     ref.read(settingsProvider.notifier).load();
     // Web 工具配置 (web_fetch / web_search 的开关 / 白名单 / 引擎等)
     ref.read(webConfigProvider.notifier).load();
+    // MCP 服务器配置 (std.io + http) — 在 chat_provider.init() 中实际连接
+    ref.read(mcpConfigProvider.notifier).load();
     // 工作空间的初始状态在 WorkspaceNotifier.build() 中同步从 service 读取，
     // 无需在这里显式 load()。
   }
@@ -140,11 +143,11 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
         useMaterial3: true,
         fontFamily: 'Noto Sans SC',
         pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+          builders: {
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
       ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -154,11 +157,11 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
         useMaterial3: true,
         fontFamily: 'Noto Sans SC',
         pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+          builders: {
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: const WorkspaceApprovalListener(child: MainPage()),
       onGenerateRoute: (settings) {
@@ -179,6 +182,7 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
         '/library': (_) => const LibraryPage(),
         '/memory': (_) => const MemoryPage(),
         '/plugins': (_) => const PluginPage(),
+        '/mcp': (_) => const McpPage(),
         '/stats': (_) => const StatsPage(),
         '/workspace': (_) => const WorkspacePage(),
         '/web-settings': (_) => const WebSettingsPage(),

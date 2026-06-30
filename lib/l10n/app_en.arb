@@ -526,5 +526,72 @@
   "webTestSearchEngineResultsTitle": "Results ({count}):",
   "@webTestSearchEngineResultsTitle": {
     "placeholders": { "count": {} }
-  }
+  },
+
+  "extraFeaturesTitle": "Extra Features",
+  "mcpAppBarTitle": "MCP Servers",
+  "mcpShortcut": "MCP",
+  "mcpSectionConfigured": "Configured Servers",
+  "mcpAddServer": "Add Server",
+  "mcpEditServer": "Edit",
+  "mcpDeleteServer": "Delete",
+  "mcpDeleteConfirm": "Delete MCP server \"{name}\"?",
+  "@mcpDeleteConfirm": {
+    "placeholders": { "name": {} }
+  },
+  "mcpDeleteDialogTitle": "Delete MCP Server",
+  "mcpName": "Display Name",
+  "mcpNameRequired": "Display name is required",
+  "mcpEnabled": "Enabled",
+  "mcpTransport": "Transport",
+  "mcpTransportStdio": "stdio",
+  "mcpTransportHttp": "HTTP",
+  "mcpCommand": "Command (absolute path)",
+  "mcpCommandRequired": "Command is required",
+  "mcpArgs": "Arguments (one per line)",
+  "mcpArgsHelper": "One argument per line. Empty lines are ignored.",
+  "mcpCwd": "Working Directory",
+  "mcpCwdHelper": "Optional. Falls back to the active workspace when empty.",
+  "mcpCwdActiveWorkspace": "Active workspace: {workspacePath}",
+  "@mcpCwdActiveWorkspace": {
+    "description": "Shown under the MCP cwd field when an active workspace is set, so the user can see which path will be used if they leave cwd empty.",
+    "placeholders": {
+      "workspacePath": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpCwdNoActiveWorkspace": "No active workspace. Leave empty and the server will fail to start unless you set this field or activate a workspace in Workspace settings.",
+  "mcpEnv": "Environment (KEY=VALUE per line)",
+  "mcpEnvHelper": "One KEY=VALUE pair per line. Lines without '=' are ignored.",
+  "mcpUrl": "URL",
+  "mcpUrlRequired": "URL is required",
+  "mcpUrlInvalid": "URL must start with http:// or https://",
+  "mcpAuthToken": "Authorization Token",
+  "mcpTestConnection": "Test Connection",
+  "mcpTestSuccess": "Discovered {count} tool(s).",
+  "@mcpTestSuccess": {
+    "placeholders": { "count": {} }
+  },
+  "mcpTestFailed": "Connection failed: {error}",
+  "@mcpTestFailed": {
+    "placeholders": { "error": {} }
+  },
+  "mcpTestFirst": "Please test the connection before saving",
+  "mcpAddSuccess": "MCP server \"{name}\" added",
+  "@mcpAddSuccess": {
+    "placeholders": { "name": {} }
+  },
+  "mcpAddFailed": "Failed: {error}",
+  "@mcpAddFailed": {
+    "placeholders": { "error": {} }
+  },
+  "mcpConnected": "Connected ({count} tools)",
+  "@mcpConnected": {
+    "placeholders": { "count": {} }
+  },
+  "mcpDisconnected": "Disconnected",
+  "mcpEmpty": "No MCP servers configured yet.\nTap + to add one.",
+  "mcpAbsolutePathRequired": "Desktop requires an absolute path (e.g. /usr/bin/python or C:\\python.exe)",
+  "mcpStdioUnsupportedOnPlatform": "stdio is unavailable on this platform. Switch to HTTP server transport instead."
 }

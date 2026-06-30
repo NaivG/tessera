@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/llm_provider_config.dart';
+import '../models/mcp_server_config.dart';
 import '../models/model_selection_config.dart';
 import '../models/web_config.dart';
 
@@ -24,6 +25,7 @@ class SettingsService {
   static const _keyLocale = 'locale';
   static const _keyContextWindowOverrides = 'context_window_overrides';
   static const _keyWebConfig = 'web_config';
+  static const _keyMcpServers = 'mcp_servers';
 
   Future<SharedPreferences> get _store async {
     if (_prefs != null) return _prefs!;
@@ -227,6 +229,28 @@ class SettingsService {
   /// 保存 WebConfig(单条 JSON blob,整体覆盖)
   Future<void> setWebConfig(WebConfig config) async {
     await (await _store).setString(_keyWebConfig, config.toRawJson());
+  }
+
+  // --- MCP 服务器配置 (std.io + http) ---
+
+  /// 读取所有 MCP 服务器配置;未保存时返回空列表。
+  Future<List<McpServerConfig>> getMcpServers() async {
+    final raw = (await _store).getString(_keyMcpServers);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map((e) => McpServerConfig.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 保存所有 MCP 服务器配置(单条 JSON blob,整体覆盖)
+  Future<void> setMcpServers(List<McpServerConfig> configs) async {
+    final raw = jsonEncode(configs.map((c) => c.toJson()).toList());
+    await (await _store).setString(_keyMcpServers, raw);
   }
 
   // --- 清除 ---

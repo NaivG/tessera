@@ -57,6 +57,7 @@ dependencies:
   anthropic_sdk_dart: ^3.0.0
   ollama_dart: ^2.2.0
   googleai_dart: ^7.0.0
+  mcp_dart: ^2.2.2
   # stts
   speech_to_text: ^7.4.0
   flutter_tts: ^4.2.5

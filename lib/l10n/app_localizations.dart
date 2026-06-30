@@ -2368,6 +2368,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Results ({count}):'**
   String webTestSearchEngineResultsTitle(Object count);
+
+  /// No description provided for @extraFeaturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra Features'**
+  String get extraFeaturesTitle;
+
+  /// No description provided for @mcpAppBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Servers'**
+  String get mcpAppBarTitle;
+
+  /// No description provided for @mcpShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP'**
+  String get mcpShortcut;
+
+  /// No description provided for @mcpSectionConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured Servers'**
+  String get mcpSectionConfigured;
+
+  /// No description provided for @mcpAddServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Server'**
+  String get mcpAddServer;
+
+  /// No description provided for @mcpEditServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get mcpEditServer;
+
+  /// No description provided for @mcpDeleteServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get mcpDeleteServer;
+
+  /// No description provided for @mcpDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete MCP server \"{name}\"?'**
+  String mcpDeleteConfirm(Object name);
+
+  /// No description provided for @mcpDeleteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete MCP Server'**
+  String get mcpDeleteDialogTitle;
+
+  /// No description provided for @mcpName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Name'**
+  String get mcpName;
+
+  /// No description provided for @mcpNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name is required'**
+  String get mcpNameRequired;
+
+  /// No description provided for @mcpEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get mcpEnabled;
+
+  /// No description provided for @mcpTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get mcpTransport;
+
+  /// No description provided for @mcpTransportStdio.
+  ///
+  /// In en, this message translates to:
+  /// **'stdio'**
+  String get mcpTransportStdio;
+
+  /// No description provided for @mcpTransportHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP'**
+  String get mcpTransportHttp;
+
+  /// No description provided for @mcpCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command (absolute path)'**
+  String get mcpCommand;
+
+  /// No description provided for @mcpCommandRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Command is required'**
+  String get mcpCommandRequired;
+
+  /// No description provided for @mcpArgs.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments (one per line)'**
+  String get mcpArgs;
+
+  /// No description provided for @mcpArgsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'One argument per line. Empty lines are ignored.'**
+  String get mcpArgsHelper;
+
+  /// No description provided for @mcpCwd.
+  ///
+  /// In en, this message translates to:
+  /// **'Working Directory'**
+  String get mcpCwd;
+
+  /// No description provided for @mcpCwdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Falls back to the active workspace when empty.'**
+  String get mcpCwdHelper;
+
+  /// Shown under the MCP cwd field when an active workspace is set, so the user can see which path will be used if they leave cwd empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Active workspace: {workspacePath}'**
+  String mcpCwdActiveWorkspace(String workspacePath);
+
+  /// No description provided for @mcpCwdNoActiveWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'No active workspace. Leave empty and the server will fail to start unless you set this field or activate a workspace in Workspace settings.'**
+  String get mcpCwdNoActiveWorkspace;
+
+  /// No description provided for @mcpEnv.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment (KEY=VALUE per line)'**
+  String get mcpEnv;
+
+  /// No description provided for @mcpEnvHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'One KEY=VALUE pair per line. Lines without \'=\' are ignored.'**
+  String get mcpEnvHelper;
+
+  /// No description provided for @mcpUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get mcpUrl;
+
+  /// No description provided for @mcpUrlRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'URL is required'**
+  String get mcpUrlRequired;
+
+  /// No description provided for @mcpUrlInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'URL must start with http:// or https://'**
+  String get mcpUrlInvalid;
+
+  /// No description provided for @mcpAuthToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization Token'**
+  String get mcpAuthToken;
+
+  /// No description provided for @mcpTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get mcpTestConnection;
+
+  /// No description provided for @mcpTestSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovered {count} tool(s).'**
+  String mcpTestSuccess(Object count);
+
+  /// No description provided for @mcpTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed: {error}'**
+  String mcpTestFailed(Object error);
+
+  /// No description provided for @mcpTestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Please test the connection before saving'**
+  String get mcpTestFirst;
+
+  /// No description provided for @mcpAddSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server \"{name}\" added'**
+  String mcpAddSuccess(Object name);
+
+  /// No description provided for @mcpAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {error}'**
+  String mcpAddFailed(Object error);
+
+  /// No description provided for @mcpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected ({count} tools)'**
+  String mcpConnected(Object count);
+
+  /// No description provided for @mcpDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get mcpDisconnected;
+
+  /// No description provided for @mcpEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No MCP servers configured yet.\nTap + to add one.'**
+  String get mcpEmpty;
+
+  /// No description provided for @mcpAbsolutePathRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop requires an absolute path (e.g. /usr/bin/python or C:\\python.exe)'**
+  String get mcpAbsolutePathRequired;
+
+  /// No description provided for @mcpStdioUnsupportedOnPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'stdio is unavailable on this platform. Switch to HTTP server transport instead.'**
+  String get mcpStdioUnsupportedOnPlatform;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

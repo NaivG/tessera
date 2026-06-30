@@ -1210,4 +1210,138 @@ class AppLocalizationsEn extends AppLocalizations {
   String webTestSearchEngineResultsTitle(Object count) {
     return 'Results ($count):';
   }
+
+  @override
+  String get extraFeaturesTitle => 'Extra Features';
+
+  @override
+  String get mcpAppBarTitle => 'MCP Servers';
+
+  @override
+  String get mcpShortcut => 'MCP';
+
+  @override
+  String get mcpSectionConfigured => 'Configured Servers';
+
+  @override
+  String get mcpAddServer => 'Add Server';
+
+  @override
+  String get mcpEditServer => 'Edit';
+
+  @override
+  String get mcpDeleteServer => 'Delete';
+
+  @override
+  String mcpDeleteConfirm(Object name) {
+    return 'Delete MCP server \"$name\"?';
+  }
+
+  @override
+  String get mcpDeleteDialogTitle => 'Delete MCP Server';
+
+  @override
+  String get mcpName => 'Display Name';
+
+  @override
+  String get mcpNameRequired => 'Display name is required';
+
+  @override
+  String get mcpEnabled => 'Enabled';
+
+  @override
+  String get mcpTransport => 'Transport';
+
+  @override
+  String get mcpTransportStdio => 'stdio';
+
+  @override
+  String get mcpTransportHttp => 'HTTP';
+
+  @override
+  String get mcpCommand => 'Command (absolute path)';
+
+  @override
+  String get mcpCommandRequired => 'Command is required';
+
+  @override
+  String get mcpArgs => 'Arguments (one per line)';
+
+  @override
+  String get mcpArgsHelper => 'One argument per line. Empty lines are ignored.';
+
+  @override
+  String get mcpCwd => 'Working Directory';
+
+  @override
+  String get mcpCwdHelper => 'Optional. Falls back to the active workspace when empty.';
+
+  @override
+  String mcpCwdActiveWorkspace(String workspacePath) {
+    return 'Active workspace: $workspacePath';
+  }
+
+  @override
+  String get mcpCwdNoActiveWorkspace => 'No active workspace. Leave empty and the server will fail to start unless you set this field or activate a workspace in Workspace settings.';
+
+  @override
+  String get mcpEnv => 'Environment (KEY=VALUE per line)';
+
+  @override
+  String get mcpEnvHelper => 'One KEY=VALUE pair per line. Lines without \'=\' are ignored.';
+
+  @override
+  String get mcpUrl => 'URL';
+
+  @override
+  String get mcpUrlRequired => 'URL is required';
+
+  @override
+  String get mcpUrlInvalid => 'URL must start with http:// or https://';
+
+  @override
+  String get mcpAuthToken => 'Authorization Token';
+
+  @override
+  String get mcpTestConnection => 'Test Connection';
+
+  @override
+  String mcpTestSuccess(Object count) {
+    return 'Discovered $count tool(s).';
+  }
+
+  @override
+  String mcpTestFailed(Object error) {
+    return 'Connection failed: $error';
+  }
+
+  @override
+  String get mcpTestFirst => 'Please test the connection before saving';
+
+  @override
+  String mcpAddSuccess(Object name) {
+    return 'MCP server \"$name\" added';
+  }
+
+  @override
+  String mcpAddFailed(Object error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String mcpConnected(Object count) {
+    return 'Connected ($count tools)';
+  }
+
+  @override
+  String get mcpDisconnected => 'Disconnected';
+
+  @override
+  String get mcpEmpty => 'No MCP servers configured yet.\nTap + to add one.';
+
+  @override
+  String get mcpAbsolutePathRequired => 'Desktop requires an absolute path (e.g. /usr/bin/python or C:\\python.exe)';
+
+  @override
+  String get mcpStdioUnsupportedOnPlatform => 'stdio is unavailable on this platform. Switch to HTTP server transport instead.';
 }

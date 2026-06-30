@@ -1210,4 +1210,138 @@ class AppLocalizationsZh extends AppLocalizations {
   String webTestSearchEngineResultsTitle(Object count) {
     return '结果 ($count)：';
   }
+
+  @override
+  String get extraFeaturesTitle => '额外功能';
+
+  @override
+  String get mcpAppBarTitle => 'MCP 服务器';
+
+  @override
+  String get mcpShortcut => 'MCP';
+
+  @override
+  String get mcpSectionConfigured => '已配置的服务器';
+
+  @override
+  String get mcpAddServer => '添加服务器';
+
+  @override
+  String get mcpEditServer => '编辑';
+
+  @override
+  String get mcpDeleteServer => '删除';
+
+  @override
+  String mcpDeleteConfirm(Object name) {
+    return '确定要删除 MCP 服务器「$name」吗？';
+  }
+
+  @override
+  String get mcpDeleteDialogTitle => '删除 MCP 服务器';
+
+  @override
+  String get mcpName => '显示名称';
+
+  @override
+  String get mcpNameRequired => '请填写显示名称';
+
+  @override
+  String get mcpEnabled => '已启用';
+
+  @override
+  String get mcpTransport => '传输方式';
+
+  @override
+  String get mcpTransportStdio => 'stdio';
+
+  @override
+  String get mcpTransportHttp => 'HTTP';
+
+  @override
+  String get mcpCommand => '命令(绝对路径)';
+
+  @override
+  String get mcpCommandRequired => '请填写命令';
+
+  @override
+  String get mcpArgs => '参数 (每行一个)';
+
+  @override
+  String get mcpArgsHelper => '每行一个参数,空行被忽略';
+
+  @override
+  String get mcpCwd => '工作目录';
+
+  @override
+  String get mcpCwdHelper => '可选,留空时回退到当前激活工作区';
+
+  @override
+  String mcpCwdActiveWorkspace(String workspacePath) {
+    return '当前激活工作区: $workspacePath';
+  }
+
+  @override
+  String get mcpCwdNoActiveWorkspace => '未激活任何工作区。留空会导致 server 启动失败,请填写此字段或先到工作区设置里激活一个工作区。';
+
+  @override
+  String get mcpEnv => '环境变量 (KEY=VALUE 每行)';
+
+  @override
+  String get mcpEnvHelper => '每行一个 KEY=VALUE,不含 \'=\' 的行被忽略';
+
+  @override
+  String get mcpUrl => 'URL';
+
+  @override
+  String get mcpUrlRequired => '请填写 URL';
+
+  @override
+  String get mcpUrlInvalid => 'URL 必须以 http:// 或 https:// 开头';
+
+  @override
+  String get mcpAuthToken => '授权 Token';
+
+  @override
+  String get mcpTestConnection => '测试连接';
+
+  @override
+  String mcpTestSuccess(Object count) {
+    return '已发现 $count 个工具';
+  }
+
+  @override
+  String mcpTestFailed(Object error) {
+    return '连接失败：$error';
+  }
+
+  @override
+  String get mcpTestFirst => '请先测试连接后再保存';
+
+  @override
+  String mcpAddSuccess(Object name) {
+    return '已添加 MCP 服务器「$name」';
+  }
+
+  @override
+  String mcpAddFailed(Object error) {
+    return '失败：$error';
+  }
+
+  @override
+  String mcpConnected(Object count) {
+    return '已连接 ($count 个工具)';
+  }
+
+  @override
+  String get mcpDisconnected => '未连接';
+
+  @override
+  String get mcpEmpty => '尚未配置 MCP 服务器\n点击 + 添加';
+
+  @override
+  String get mcpAbsolutePathRequired => '桌面端需要绝对路径(例如 /usr/bin/python 或 C:\\python.exe)';
+
+  @override
+  String get mcpStdioUnsupportedOnPlatform => 'stdio 在当前平台不可用。请切换为 HTTP 协议的服务器。';
 }

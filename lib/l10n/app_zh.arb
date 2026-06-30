@@ -527,5 +527,72 @@
   "webTestSearchEngineResultsTitle": "结果 ({count})：",
   "@webTestSearchEngineResultsTitle": {
     "placeholders": { "count": {} }
-  }
+  },
+
+  "extraFeaturesTitle": "额外功能",
+  "mcpAppBarTitle": "MCP 服务器",
+  "mcpShortcut": "MCP",
+  "mcpSectionConfigured": "已配置的服务器",
+  "mcpAddServer": "添加服务器",
+  "mcpEditServer": "编辑",
+  "mcpDeleteServer": "删除",
+  "mcpDeleteConfirm": "确定要删除 MCP 服务器「{name}」吗？",
+  "@mcpDeleteConfirm": {
+    "placeholders": { "name": {} }
+  },
+  "mcpDeleteDialogTitle": "删除 MCP 服务器",
+  "mcpName": "显示名称",
+  "mcpNameRequired": "请填写显示名称",
+  "mcpEnabled": "已启用",
+  "mcpTransport": "传输方式",
+  "mcpTransportStdio": "stdio",
+  "mcpTransportHttp": "HTTP",
+  "mcpCommand": "命令(绝对路径)",
+  "mcpCommandRequired": "请填写命令",
+  "mcpArgs": "参数 (每行一个)",
+  "mcpArgsHelper": "每行一个参数,空行被忽略",
+  "mcpCwd": "工作目录",
+  "mcpCwdHelper": "可选,留空时回退到当前激活工作区",
+  "mcpCwdActiveWorkspace": "当前激活工作区: {workspacePath}",
+  "@mcpCwdActiveWorkspace": {
+    "description": "MCP cwd 字段下方的副标题,在有激活工作区时显示实际路径,让用户清楚留空时会被解析到哪。",
+    "placeholders": {
+      "workspacePath": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpCwdNoActiveWorkspace": "未激活任何工作区。留空会导致 server 启动失败,请填写此字段或先到工作区设置里激活一个工作区。",
+  "mcpEnv": "环境变量 (KEY=VALUE 每行)",
+  "mcpEnvHelper": "每行一个 KEY=VALUE,不含 '=' 的行被忽略",
+  "mcpUrl": "URL",
+  "mcpUrlRequired": "请填写 URL",
+  "mcpUrlInvalid": "URL 必须以 http:// 或 https:// 开头",
+  "mcpAuthToken": "授权 Token",
+  "mcpTestConnection": "测试连接",
+  "mcpTestSuccess": "已发现 {count} 个工具",
+  "@mcpTestSuccess": {
+    "placeholders": { "count": {} }
+  },
+  "mcpTestFailed": "连接失败：{error}",
+  "@mcpTestFailed": {
+    "placeholders": { "error": {} }
+  },
+  "mcpTestFirst": "请先测试连接后再保存",
+  "mcpAddSuccess": "已添加 MCP 服务器「{name}」",
+  "@mcpAddSuccess": {
+    "placeholders": { "name": {} }
+  },
+  "mcpAddFailed": "失败：{error}",
+  "@mcpAddFailed": {
+    "placeholders": { "error": {} }
+  },
+  "mcpConnected": "已连接 ({count} 个工具)",
+  "@mcpConnected": {
+    "placeholders": { "count": {} }
+  },
+  "mcpDisconnected": "未连接",
+  "mcpEmpty": "尚未配置 MCP 服务器\n点击 + 添加",
+  "mcpAbsolutePathRequired": "桌面端需要绝对路径(例如 /usr/bin/python 或 C:\\python.exe)",
+  "mcpStdioUnsupportedOnPlatform": "stdio 在当前平台不可用。请切换为 HTTP 协议的服务器。"
 }

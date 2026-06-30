@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/core.dart';
 import '../llm/provider_factory.dart';
+import '../mcp/mcp_registry.dart';
 import '../memory/memory.dart';
 import '../plugin/plugin.dart';
 import '../services/conversation_service.dart';
@@ -13,6 +14,7 @@ import '../utils/json_extractor.dart';
 import '../utils/plan_parser.dart';
 import 'context_provider.dart';
 import 'conversation_list_provider.dart';
+import 'mcp_config_provider.dart';
 import 'session_provider.dart';
 import 'settings_provider.dart';
 import 'stats_provider.dart';
@@ -115,7 +117,9 @@ class ChatData {
     bool clearRunningConversation = false,
   }) {
     return ChatData(
-      conversation: clearConversation ? null : conversation ?? this.conversation,
+      conversation: clearConversation
+          ? null
+          : conversation ?? this.conversation,
       isStreaming: isStreaming ?? this.isStreaming,
       isPreprocessing: isPreprocessing ?? this.isPreprocessing,
       preprocessingTitle: preprocessingTitle ?? this.preprocessingTitle,
@@ -199,6 +203,32 @@ class ChatNotifier extends Notifier<ChatData> {
       configureCapabilities(next);
     });
 
+    // MCP 配置变更(添加/编辑/删除/启用切换)时同步连接到本 ChatNotifier 的
+    // _toolRegistry。仅靠 init() 一次性注册会导致用户在 chat 页挂载之后、
+    // 再去 MCP 设置添加服务器时,工具 schema 已下发但 handler 缺失,
+    // LLM 调用会落到 "Tool ... is not registered"。
+    ref.listen(mcpConfigProvider, (prev, next) {
+      _syncMcpTools();
+    });
+
+    // 激活 workspace 切换:让所有 cwd 留空的 stdio MCP server 断起重连,
+    // 拾取新 workspace 的 rootPath 作为工作目录。配置了显式 cwd 的 server
+    // 也会跟着走一遍 connectAllEnabled(cwd 不变,只换 wrapper 句柄);
+    // 代价是一次重连,正确性优先。
+    ref.listen(workspaceProvider, (prev, next) {
+      if (prev?.activeWorkspaceId != next.activeWorkspaceId) {
+        _syncMcpTools();
+      }
+    });
+
+    // 安装 cwd resolver:对 cwd 留空的 server 返回当前激活 workspace
+    // 的 rootPath。这样 MCP 编辑表的"测试连接"和 chat 同步都会拿到
+    // 一致的回退路径,而无需各调用方各自读 workspaceProvider。
+    McpRegistry().setCwdResolver((cfg) {
+      final active = ref.read(workspaceProvider).active;
+      return active?.rootPath;
+    });
+
     return const ChatData();
   }
 
@@ -280,6 +310,10 @@ class ChatNotifier extends Notifier<ChatData> {
       _toolRegistry,
       configResolver: () => ref.read(webConfigProvider),
     );
+    // MCP 工具 — _toolRegistry.clear() 会清掉之前 registerTo 注册的 handler,
+    // 这里必须补回来,否则设置变更后 MCP 工具会从 LLM 视角消失。
+    // McpRegistry 内部 _clients / _toolOwners 状态保留,所以可以直接同步调用。
+    McpRegistry().registerTo(_toolRegistry);
   }
 
   Future<void> init() async {
@@ -314,9 +348,26 @@ class ChatNotifier extends Notifier<ChatData> {
         configResolver: () => ref.read(webConfigProvider),
       );
     }
+    // MCP 服务器 — 拉取配置、并发连接所有 enabled、注册工具
+    // (后续 MCP 配置变更由 build() 中的 ref.listen 同步处理,这里只负责首次)
+    await _syncMcpTools();
 
     _initialized = true;
     debugPrint('[ChatNotifier] 初始化完成，记忆系统就绪');
+  }
+
+  /// 同步 MCP 服务器连接到本 ChatNotifier 的 _toolRegistry。
+  ///
+  /// 流程: loadFrom(更新 _configs + 断开已删除的) → connectAllEnabled
+  /// (断开禁用但仍连着的 + 连接新增/编辑的) → registerTo (handler 写入
+  /// _toolRegistry,内部自清理已下线 server 的 stale handler)。
+  ///
+  /// 幂等,可由 init() 和 ref.listen(mcpConfigProvider) 共享调用。
+  Future<void> _syncMcpTools() async {
+    final mcpConfigs = ref.read(mcpConfigProvider);
+    await McpRegistry().loadFrom(mcpConfigs);
+    await McpRegistry().connectAllEnabled();
+    McpRegistry().registerTo(_toolRegistry);
   }
 
   // ── 系统提示词 ──
@@ -494,7 +545,9 @@ Wrap the plan JSON in a ```json code block.''';
         _updateConversationById(convId, (c) {
           // 合并已加载消息，去重
           final existingIds = c.messages.map((m) => m.id).toSet();
-          final newMsgs = loaded.where((m) => !existingIds.contains(m.id)).toList();
+          final newMsgs = loaded
+              .where((m) => !existingIds.contains(m.id))
+              .toList();
           if (newMsgs.isEmpty) return c;
           final merged = [...c.messages, ...newMsgs]
             ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -513,12 +566,14 @@ Wrap the plan JSON in a ```json code block.''';
   /// 继续完成。
   Future<void> setDisplayedConversation(String id) async {
     // 先从 cache 查找;若 cache 中没有再从 DB 加载
-    Conversation? conv = state.conversationsCache[id] ??
-        await _convService.getConversation(id);
+    Conversation? conv =
+        state.conversationsCache[id] ?? await _convService.getConversation(id);
     if (conv == null) return;
 
     // 同步到 SessionNotifier
-    ref.read(sessionProvider.notifier).setSessions(conv.sessions, activeId: conv.id);
+    ref
+        .read(sessionProvider.notifier)
+        .setSessions(conv.sessions, activeId: conv.id);
 
     // 更新显示指针 — 不动 runningConversationId / isStreaming / isPreprocessing
     state = state.copyWith(
@@ -538,10 +593,9 @@ Wrap the plan JSON in a ```json code block.''';
       tools: const [],
       userOverride: _settingsData?.contextWindowOverrides[conv.config.modelId],
     );
-    ref.read(contextTokenProvider.notifier).update(
-      budget.totalTokens,
-      contextLimit,
-    );
+    ref
+        .read(contextTokenProvider.notifier)
+        .update(budget.totalTokens, contextLimit);
   }
 
   /// 仅加载到 cache 但不切换显示。用于预热或批量加载场景。
@@ -615,8 +669,7 @@ Wrap the plan JSON in a ```json code block.''';
 
   /// 旧 `loadConversation` 接口的兼容包装,转发到 `setDisplayedConversation`。
   /// 保留以避免大规模调用方改动;新代码应直接使用 `setDisplayedConversation`。
-  Future<void> loadConversation(String id) =>
-      setDisplayedConversation(id);
+  Future<void> loadConversation(String id) => setDisplayedConversation(id);
 
   // ── 发送消息 ──
 
@@ -669,22 +722,25 @@ Wrap the plan JSON in a ```json code block.''';
       }
 
       if (memText.isNotEmpty && _promptBuilder != null && sendConv != null) {
-        _updateConversationById(sendConvId, (conv) => conv.copyWith(
-              systemPrompt: _buildSystemPromptString(mode: conv.mode),
-            ));
+        _updateConversationById(
+          sendConvId,
+          (conv) => conv.copyWith(
+            systemPrompt: _buildSystemPromptString(mode: conv.mode),
+          ),
+        );
       }
       state = state.copyWith(memoryContextText: memText);
     }
 
-    final effectiveAttachments =
-        attachments != null && attachments.isNotEmpty ? attachments : null;
+    final effectiveAttachments = attachments != null && attachments.isNotEmpty
+        ? attachments
+        : null;
 
     if (effectiveAttachments != null) {
       state = state.copyWith(
         isPreprocessing: true,
         preprocessingTitle: '正在分析附件...',
-        preprocessingText:
-            '正在分析 ${effectiveAttachments.length} 个附件...',
+        preprocessingText: '正在分析 ${effectiveAttachments.length} 个附件...',
       );
       _preprocessingStreamController.add('开始分析附件...\n');
     }
@@ -806,7 +862,9 @@ Wrap the plan JSON in a ```json code block.''';
 
       for (var i = 0; i < plan.steps.length; i++) {
         final step = plan.steps[i];
-        debugPrint('[ChatNotifier] Plan 阶段二: 执行步骤 ${i + 1}/${plan.steps.length}: ${step.title}');
+        debugPrint(
+          '[ChatNotifier] Plan 阶段二: 执行步骤 ${i + 1}/${plan.steps.length}: ${step.title}',
+        );
 
         // 更新的步骤列表：将当前步骤标记为 inProgress
         final updatedSteps = List<PlanStep>.from(plan.steps);
@@ -815,8 +873,10 @@ Wrap the plan JSON in a ```json code block.''';
 
         // 构建该步骤的执行上下文
         final stepContext = StringBuffer();
-        stepContext.writeln('You are executing step ${i + 1} of a plan. '
-            'The original task was: "$userContent"');
+        stepContext.writeln(
+          'You are executing step ${i + 1} of a plan. '
+          'The original task was: "$userContent"',
+        );
         stepContext.writeln();
         stepContext.writeln('Current step: ${step.title}');
         if (step.description.isNotEmpty) {
@@ -829,17 +889,23 @@ Wrap the plan JSON in a ```json code block.''';
           stepContext.writeln('Results from previous steps:');
           for (var j = 0; j < i; j++) {
             final prevStep = plan.steps[j];
-            stepContext.writeln('- Step "${prevStep.title}": ${stepResults[prevStep.title] ?? "(no result)"}');
+            stepContext.writeln(
+              '- Step "${prevStep.title}": ${stepResults[prevStep.title] ?? "(no result)"}',
+            );
           }
         }
 
         stepContext.writeln();
-        stepContext.writeln('Please execute this step now. Focus only on this specific task.');
+        stepContext.writeln(
+          'Please execute this step now. Focus only on this specific task.',
+        );
 
         // 创建用户消息模拟该步骤的指令（但实际用 system prompt 注入上下文更好）
         // 这里我们直接发送一条包含步骤上下文的新消息到 LLM
         final stepAssistantId = Message.generateId();
-        final stepStreamingMsg = Message.streamingAssistant(id: stepAssistantId);
+        final stepStreamingMsg = Message.streamingAssistant(
+          id: stepAssistantId,
+        );
         _updateConversationById(
           convId,
           (c) => c.copyWith(messages: [...c.messages, stepStreamingMsg]),
@@ -871,7 +937,8 @@ Wrap the plan JSON in a ```json code block.''';
       final summaryMsg = Message(
         id: summaryId,
         role: MessageRole.assistant,
-        content: 'All ${plan.steps.length} steps completed. Check the plan above for individual step results.',
+        content:
+            'All ${plan.steps.length} steps completed. Check the plan above for individual step results.',
         sessionId: convId,
         metadata: {'type': 'plan_complete'},
         timestamp: DateTime.now(),
@@ -934,9 +1001,11 @@ Wrap the plan JSON in a ```json code block.''';
       final enhancedPrompt = '${conv.systemPrompt ?? ''}\n\n$contextPrompt';
 
       // 上下文窗口管理：检查预算，必要时压缩
-      final rawHistory = conv.messages.where(
-        (m) => m.id != assistantId && m.status != MessageStatus.streaming,
-      ).toList();
+      final rawHistory = conv.messages
+          .where(
+            (m) => m.id != assistantId && m.status != MessageStatus.streaming,
+          )
+          .toList();
       final ctx = await _prepareContextForSend(
         convId: convId,
         conv: conv,
@@ -962,16 +1031,32 @@ Wrap the plan JSON in a ```json code block.''';
               final delta = chunk.contentDelta ?? '';
               accumulatedContent += delta;
               contentController.add(delta);
-              _updateAssistant(convId, assistantId, content: accumulatedContent);
+              _updateAssistant(
+                convId,
+                assistantId,
+                content: accumulatedContent,
+              );
               break;
             case StreamChunkType.thinkingDelta:
               final delta = chunk.thinkingDelta ?? '';
               accumulatedThinking += delta;
               thinkingController.add(delta);
-              _updateAssistant(convId, assistantId, content: accumulatedContent, thinking: accumulatedThinking);
+              _updateAssistant(
+                convId,
+                assistantId,
+                content: accumulatedContent,
+                thinking: accumulatedThinking,
+              );
               break;
             case StreamChunkType.done:
-              _finishStreaming(convId, assistantId, accumulatedContent, const <ToolCall>[], accumulatedThinking, chunk.usage);
+              _finishStreaming(
+                convId,
+                assistantId,
+                accumulatedContent,
+                const <ToolCall>[],
+                accumulatedThinking,
+                chunk.usage,
+              );
               break;
             case StreamChunkType.error:
               _setError(convId, chunk.error ?? 'Stream error', assistantId);
@@ -984,7 +1069,14 @@ Wrap the plan JSON in a ```json code block.''';
           _setError(convId, e.toString(), assistantId);
         },
         onDone: () {
-          _finishStreaming(convId, assistantId, accumulatedContent, const <ToolCall>[], accumulatedThinking, null);
+          _finishStreaming(
+            convId,
+            assistantId,
+            accumulatedContent,
+            const <ToolCall>[],
+            accumulatedThinking,
+            null,
+          );
         },
       );
       // 等待流完成
@@ -1013,15 +1105,23 @@ Wrap the plan JSON in a ```json code block.''';
       final args = parseSubAgentArgs(call);
       final currentConv = state.conversationsCache[convId];
       if (currentConv == null) {
-        return ToolResult(toolCallId: call.id, content: 'No active conversation', isError: true);
+        return ToolResult(
+          toolCallId: call.id,
+          content: 'No active conversation',
+          isError: true,
+        );
       }
 
-      final sessionId = await ref.read(sessionProvider.notifier).createSubAgentSession(
-        conversationId: convId,
-        parentSessionId: convId, // 主 Session
-        title: args.task.length > 30 ? '${args.task.substring(0, 30)}...' : args.task,
-        mode: ConversationMode.agent,
-      );
+      final sessionId = await ref
+          .read(sessionProvider.notifier)
+          .createSubAgentSession(
+            conversationId: convId,
+            parentSessionId: convId, // 主 Session
+            title: args.task.length > 30
+                ? '${args.task.substring(0, 30)}...'
+                : args.task,
+            mode: ConversationMode.agent,
+          );
 
       // 插入子 Agent 卡片消息到主 Session
       final cardMsg = Message(
@@ -1044,13 +1144,19 @@ Wrap the plan JSON in a ```json code block.''';
 
       try {
         final result = await _subAgentManager.runSingle(
-          task: SubAgentTask(title: args.task, description: args.task, context: args.context),
+          task: SubAgentTask(
+            title: args.task,
+            description: args.task,
+            context: args.context,
+          ),
           config: currentConv.config,
           conversationId: convId,
           sessionId: sessionId,
           systemPrompt: _buildSystemPromptString(),
           onProgress: (delta) {
-            final updatedProgress = Map<String, String>.from(state.subAgentProgress);
+            final updatedProgress = Map<String, String>.from(
+              state.subAgentProgress,
+            );
             final existing = updatedProgress[sessionId] ?? '';
             updatedProgress[sessionId] = existing + delta;
             state = state.copyWith(subAgentProgress: updatedProgress);
@@ -1058,7 +1164,9 @@ Wrap the plan JSON in a ```json code block.''';
           },
         );
 
-        await ref.read(sessionProvider.notifier).updateSubAgentStatus(sessionId, SessionStatus.completed);
+        await ref
+            .read(sessionProvider.notifier)
+            .updateSubAgentStatus(sessionId, SessionStatus.completed);
 
         // 更新卡片消息状态
         _updateConversationById(convId, (c) {
@@ -1087,7 +1195,9 @@ Wrap the plan JSON in a ```json code block.''';
           content: 'Sub-agent completed:\n${result.content}',
         );
       } catch (e) {
-        await ref.read(sessionProvider.notifier).updateSubAgentStatus(sessionId, SessionStatus.failed);
+        await ref
+            .read(sessionProvider.notifier)
+            .updateSubAgentStatus(sessionId, SessionStatus.failed);
         return ToolResult(
           toolCallId: call.id,
           content: 'Sub-agent failed: $e',
@@ -1154,7 +1264,10 @@ Wrap the plan JSON in a ```json code block.''';
         messages: c.messages.map((m) {
           if (m.id == lastMsg.id) {
             return m.copyWith(
-              metadata: {'type': 'plan', 'steps': tasks.map((s) => s.toJson()).toList()},
+              metadata: {
+                'type': 'plan',
+                'steps': tasks.map((s) => s.toJson()).toList(),
+              },
             );
           }
           return m;
@@ -1174,12 +1287,14 @@ Wrap the plan JSON in a ```json code block.''';
     // 1) 创建 Session 并插入子 Agent 卡片消息
     final sessionIdByTask = <SubAgentTask, String>{};
     for (final task in subAgentTasks) {
-      final sessionId = await ref.read(sessionProvider.notifier).createSubAgentSession(
-        conversationId: convId,
-        parentSessionId: convId,
-        title: task.title,
-        mode: ConversationMode.agentCluster,
-      );
+      final sessionId = await ref
+          .read(sessionProvider.notifier)
+          .createSubAgentSession(
+            conversationId: convId,
+            parentSessionId: convId,
+            title: task.title,
+            mode: ConversationMode.agentCluster,
+          );
       sessionIdByTask[task] = sessionId;
 
       // 插入卡片消息到主 Session
@@ -1196,9 +1311,10 @@ Wrap the plan JSON in a ```json code block.''';
         },
         timestamp: DateTime.now(),
       );
-      _updateConversationById(convId, (c) => c.copyWith(
-        messages: [...c.messages, cardMsg],
-      ));
+      _updateConversationById(
+        convId,
+        (c) => c.copyWith(messages: [...c.messages, cardMsg]),
+      );
     }
 
     // 2) 并行启动流式子 Agent
@@ -1213,17 +1329,23 @@ Wrap the plan JSON in a ```json code block.''';
         return sessionIdByTask[task]!;
       },
       onStatusChange: (sessionId, status) {
-        ref.read(sessionProvider.notifier).updateSubAgentStatus(sessionId, status);
+        ref
+            .read(sessionProvider.notifier)
+            .updateSubAgentStatus(sessionId, status);
         // 更新卡片消息中该子 Agent 的状态
         _updateConversationById(convId, (c) {
           return c.copyWith(
             messages: c.messages.map((m) {
-              if (m.metadata?['sessionId'] == sessionId && m.metadata?['type'] == 'sub_agent') {
+              if (m.metadata?['sessionId'] == sessionId &&
+                  m.metadata?['type'] == 'sub_agent') {
                 return m.copyWith(
                   metadata: {
                     ...m.metadata!,
-                    'status': status == SessionStatus.completed ? 'completed'
-                        : status == SessionStatus.failed ? 'failed' : 'running',
+                    'status': status == SessionStatus.completed
+                        ? 'completed'
+                        : status == SessionStatus.failed
+                        ? 'failed'
+                        : 'running',
                   },
                 );
               }
@@ -1242,12 +1364,16 @@ Wrap the plan JSON in a ```json code block.''';
       handle.contentController.stream.listen(
         (delta) {
           // 实时累积到 subAgentProgress
-          final updatedProgress = Map<String, String>.from(state.subAgentProgress);
-          updatedProgress[handle.sessionId] = (updatedProgress[handle.sessionId] ?? '') + delta;
+          final updatedProgress = Map<String, String>.from(
+            state.subAgentProgress,
+          );
+          updatedProgress[handle.sessionId] =
+              (updatedProgress[handle.sessionId] ?? '') + delta;
           state = state.copyWith(subAgentProgress: updatedProgress);
 
           // 更新卡片 summary
-          final currentAccumulated = (accumulatedContents[handle.sessionId] ?? '') + delta;
+          final currentAccumulated =
+              (accumulatedContents[handle.sessionId] ?? '') + delta;
           accumulatedContents[handle.sessionId] = currentAccumulated;
           _updateConversationById(convId, (c) {
             return c.copyWith(
@@ -1320,8 +1446,10 @@ Wrap the plan JSON in a ```json code block.''';
       final context = StringBuffer();
       context.writeln('The original task was: "$originalUserContent"');
       context.writeln();
-      context.writeln('The following sub-agents have completed their work. '
-          'Here are their results:');
+      context.writeln(
+        'The following sub-agents have completed their work. '
+        'Here are their results:',
+      );
       context.writeln();
 
       for (final task in subAgentTasks) {
@@ -1332,10 +1460,12 @@ Wrap the plan JSON in a ```json code block.''';
         context.writeln();
       }
 
-      context.writeln('Please write a comprehensive summary that synthesizes '
-          'all sub-agent results into a cohesive final answer for the user. '
-          'Do not just repeat each result — integrate them, identify connections, '
-          'and present a unified response.');
+      context.writeln(
+        'Please write a comprehensive summary that synthesizes '
+        'all sub-agent results into a cohesive final answer for the user. '
+        'Do not just repeat each result — integrate them, identify connections, '
+        'and present a unified response.',
+      );
 
       final provider = ProviderFactory.get(conv.config.providerId);
 
@@ -1345,7 +1475,9 @@ Wrap the plan JSON in a ```json code block.''';
         systemPrompt: context.toString(),
       );
 
-      debugPrint('[ChatNotifier] AgentCluster 总结生成成功: ${response.content.length} chars');
+      debugPrint(
+        '[ChatNotifier] AgentCluster 总结生成成功: ${response.content.length} chars',
+      );
       return response.content;
     } catch (e) {
       // 如果 LLM 调用失败，回退到拼接模式
@@ -1380,12 +1512,15 @@ Wrap the plan JSON in a ```json code block.''';
   ///
   /// 返回压缩后的有效 history 和 systemPrompt。
   /// 压缩失败时 fallback 为直接丢弃最早消息。
-  Future<({
-    List<Message> history,
-    String? systemPrompt,
-    int totalTokens,
-    int contextLimit,
-  })> _prepareContextForSend({
+  Future<
+    ({
+      List<Message> history,
+      String? systemPrompt,
+      int totalTokens,
+      int contextLimit,
+    })
+  >
+  _prepareContextForSend({
     required String convId,
     required Conversation conv,
     required String? systemPrompt,
@@ -1400,10 +1535,9 @@ Wrap the plan JSON in a ```json code block.''';
       userOverride: _settingsData?.contextWindowOverrides[conv.config.modelId],
     );
 
-    ref.read(contextTokenProvider.notifier).update(
-      budget.totalTokens,
-      contextLimit,
-    );
+    ref
+        .read(contextTokenProvider.notifier)
+        .update(budget.totalTokens, contextLimit);
 
     if (!budget.needsCompression) {
       return (
@@ -1415,10 +1549,9 @@ Wrap the plan JSON in a ```json code block.''';
     }
 
     // 需要压缩
-    ref.read(contextTokenProvider.notifier).setCompressing(
-      true,
-      notice: '正在压缩历史消息...',
-    );
+    ref
+        .read(contextTokenProvider.notifier)
+        .setCompressing(true, notice: '正在压缩历史消息...');
 
     final prep = _contextManager.prepareCompression(history);
     var effectiveHistory = history;
@@ -1431,8 +1564,9 @@ Wrap the plan JSON in a ```json code block.''';
           config: conv.config.copyWith(maxTokens: 500),
           history: [Message.user(prep.prompt)],
         );
-        final summary =
-            ContextWindowManager.extractSummary(summaryResponse.content);
+        final summary = ContextWindowManager.extractSummary(
+          summaryResponse.content,
+        );
         if (summary != null && summary.isNotEmpty) {
           final result = _contextManager.applyCompression(
             summary: summary,
@@ -1466,9 +1600,10 @@ Wrap the plan JSON in a ```json code block.''';
     ref.read(contextTokenProvider.notifier).setCompressing(false);
 
     // 更新对话缓存
-    _updateConversationById(convId, (c) => c.copyWith(
-      systemPrompt: effectiveSystemPrompt,
-    ));
+    _updateConversationById(
+      convId,
+      (c) => c.copyWith(systemPrompt: effectiveSystemPrompt),
+    );
 
     return (
       history: effectiveHistory,
@@ -1494,8 +1629,10 @@ Wrap the plan JSON in a ```json code block.''';
 
     final adapterTools = _adapter?.buildTools() ?? const <ToolDefinition>[];
     final pluginTools = PluginRegistry().allEnabledToolDefinitions;
+    final mcpTools = McpRegistry().allEnabledToolDefinitions;
     tools.addAll(adapterTools);
     tools.addAll(pluginTools);
+    tools.addAll(mcpTools);
 
     // 始终注入 workspace_* 工具 — 核心能力，与 discover/adapter 并列。
     // 写操作仍由 WorkspaceApprovalCoordinator 弹窗向用户确认，这里只是
@@ -1533,10 +1670,7 @@ Wrap the plan JSON in a ```json code block.''';
       final tools = _currentTools;
 
       // 上下文窗口管理：检查预算，必要时压缩
-      final rawHistory = conv.messages.sublist(
-        0,
-        conv.messages.length - 1,
-      );
+      final rawHistory = conv.messages.sublist(0, conv.messages.length - 1);
       final ctx = await _prepareContextForSend(
         convId: convId,
         conv: conv,
@@ -1568,8 +1702,9 @@ Wrap the plan JSON in a ```json code block.''';
                 convId,
                 assistantId,
                 content: accumulatedContent,
-                thinking:
-                    accumulatedThinking.isNotEmpty ? accumulatedThinking : null,
+                thinking: accumulatedThinking.isNotEmpty
+                    ? accumulatedThinking
+                    : null,
               );
               break;
 
@@ -1592,8 +1727,9 @@ Wrap the plan JSON in a ```json code block.''';
                   convId,
                   assistantId,
                   content: accumulatedContent,
-                  thinking:
-                      accumulatedThinking.isNotEmpty ? accumulatedThinking : null,
+                  thinking: accumulatedThinking.isNotEmpty
+                      ? accumulatedThinking
+                      : null,
                   toolCalls: accumulatedToolCalls,
                 );
               }
@@ -1647,10 +1783,7 @@ Wrap the plan JSON in a ```json code block.''';
       final tools = _currentTools;
 
       // 上下文窗口管理：检查预算，必要时压缩
-      final rawHistory = conv.messages.sublist(
-        0,
-        conv.messages.length - 1,
-      );
+      final rawHistory = conv.messages.sublist(0, conv.messages.length - 1);
       final ctx = await _prepareContextForSend(
         convId: convId,
         conv: conv,
@@ -1676,24 +1809,29 @@ Wrap the plan JSON in a ```json code block.''';
         'completionTokens=${response.usage?.completionTokens}',
       );
       unawaited(
-        ref.read(statsProvider.notifier).recordUsage(
-          providerId: conv.config.providerId,
-          providerName: conv.config.providerName.isNotEmpty
-              ? conv.config.providerName
-              : conv.config.providerId,
-          promptTokens: response.usage?.promptTokens ?? 0,
-          completionTokens: response.usage?.completionTokens ?? 0,
-        ),
+        ref
+            .read(statsProvider.notifier)
+            .recordUsage(
+              providerId: conv.config.providerId,
+              providerName: conv.config.providerName.isNotEmpty
+                  ? conv.config.providerName
+                  : conv.config.providerId,
+              promptTokens: response.usage?.promptTokens ?? 0,
+              completionTokens: response.usage?.completionTokens ?? 0,
+            ),
       );
 
-      _updateConversationById(convId, (c) => c.copyWith(
-        messages: c.messages.map((m) {
-          if (m.id == assistantId) {
-            return response.copyWith(status: MessageStatus.completed);
-          }
-          return m;
-        }).toList(),
-      ));
+      _updateConversationById(
+        convId,
+        (c) => c.copyWith(
+          messages: c.messages.map((m) {
+            if (m.id == assistantId) {
+              return response.copyWith(status: MessageStatus.completed);
+            }
+            return m;
+          }).toList(),
+        ),
+      );
 
       if (toolCalls.isNotEmpty) {
         await _handleToolCallsAndContinue(
@@ -1726,42 +1864,37 @@ Wrap the plan JSON in a ```json code block.''';
     String? thinking,
     List<ToolCall>? toolCalls,
   }) {
-    _updateConversationById(convId, (conv) => conv.copyWith(
-      messages: conv.messages.map((m) {
-        if (m.id == assistantId) {
-          return m.copyWith(
-            content: content ?? m.content,
-            thinking: thinking ?? m.thinking,
-            toolCalls: toolCalls ?? m.toolCalls,
-            clearToolCalls:
-                toolCalls == null && m.toolCalls == null,
-          );
-        }
-        return m;
-      }).toList(),
-    ));
+    _updateConversationById(
+      convId,
+      (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == assistantId) {
+            return m.copyWith(
+              content: content ?? m.content,
+              thinking: thinking ?? m.thinking,
+              toolCalls: toolCalls ?? m.toolCalls,
+              clearToolCalls: toolCalls == null && m.toolCalls == null,
+            );
+          }
+          return m;
+        }).toList(),
+      ),
+    );
   }
 
   // ── Tool 调用 ──
 
   /// 工作空间工具审批 — 通过 WorkspaceApprovalCoordinator 弹出对话框
-  Future<bool> _confirmWorkspaceAction(
-      WorkspaceApprovalRequest request) async {
+  Future<bool> _confirmWorkspaceAction(WorkspaceApprovalRequest request) async {
     final coordinator = ref.read(workspaceApprovalCoordinatorProvider);
     // 启动一个超时计时器，5 秒内若无响应视为拒绝
-    final timeout = Future<bool>.delayed(
-      const Duration(seconds: 5),
-      () {
-        if (!request.completer.isCompleted) {
-          request.completer.complete(false);
-        }
-        return false;
-      },
-    );
-    final result = await Future.any([
-      coordinator.request(request),
-      timeout,
-    ]);
+    final timeout = Future<bool>.delayed(const Duration(seconds: 5), () {
+      if (!request.completer.isCompleted) {
+        request.completer.complete(false);
+      }
+      return false;
+    });
+    final result = await Future.any([coordinator.request(request), timeout]);
     return result;
   }
 
@@ -1786,10 +1919,7 @@ Wrap the plan JSON in a ```json code block.''';
       // 下一轮 API 调用时 _currentTools 会包含这些工具的完整 schema
       _discoveredInSession.addAll(result.discoveredToolNames);
 
-      return ToolResult(
-        toolCallId: call.id,
-        content: result.toDisplayString(),
-      );
+      return ToolResult(toolCallId: call.id, content: result.toDisplayString());
     } catch (e) {
       return ToolResult(
         toolCallId: call.id,
@@ -1806,80 +1936,93 @@ Wrap the plan JSON in a ```json code block.''';
     bool streamEnabled = true,
   }) async {
     if (toolCalls.isEmpty) return false;
-    debugPrint('[ChatNotifier] _handleToolCallsAndContinue: count=${toolCalls.length}');
+    debugPrint(
+      '[ChatNotifier] _handleToolCallsAndContinue: count=${toolCalls.length}',
+    );
 
     // Phase 0: 如果包含 image_generate 工具调用，提前把 metadata 标记为
     // generated_image（pending 状态），让 ChatContentView 立刻把消息路由到
     // GeneratedImageBubble 显示 4 阶段动画，而不是停留在普通 ChatBubble。
-    final hasImageGenerate =
-        toolCalls.any((tc) => tc.name == 'image_generate');
+    final hasImageGenerate = toolCalls.any((tc) => tc.name == 'image_generate');
     if (hasImageGenerate) {
-      _updateConversationById(convId, (conv) => conv.copyWith(
-        messages: conv.messages.map((m) {
-          if (m.id == assistantId) {
-            final meta = Map<String, dynamic>.from(m.metadata ?? const {});
-            meta['type'] = 'generated_image';
-            meta['pendingImageGeneration'] = true;
-            return m.copyWith(metadata: meta);
-          }
-          return m;
-        }).toList(),
-      ));
+      _updateConversationById(
+        convId,
+        (conv) => conv.copyWith(
+          messages: conv.messages.map((m) {
+            if (m.id == assistantId) {
+              final meta = Map<String, dynamic>.from(m.metadata ?? const {});
+              meta['type'] = 'generated_image';
+              meta['pendingImageGeneration'] = true;
+              return m.copyWith(metadata: meta);
+            }
+            return m;
+          }).toList(),
+        ),
+      );
     }
 
     // Phase 1: 运行时参数校验（validateAll 同时处理未注册工具 + schema 不匹配）
-    final batchResult = _toolCallValidator.validateAll(toolCalls, _toolRegistry);
+    final batchResult = _toolCallValidator.validateAll(
+      toolCalls,
+      _toolRegistry,
+    );
 
     // Phase 2: 执行通过校验的调用
     final execResults = <ToolResult>[];
     if (batchResult.validCalls.isNotEmpty) {
-      execResults.addAll(await _toolRegistry.executeAll(batchResult.validCalls));
+      execResults.addAll(
+        await _toolRegistry.executeAll(batchResult.validCalls),
+      );
     }
 
     // Phase 3: 合并错误结果 + 执行结果
-    final allResults = [
-      ...batchResult.errors,
-      ...execResults,
-    ];
+    final allResults = [...batchResult.errors, ...execResults];
 
     final toolResults = <String, String>{};
     for (final result in allResults) {
       toolResults[result.toolCallId] = result.content;
     }
 
-    _updateConversationById(convId, (conv) => conv.copyWith(
-      messages: conv.messages.map((m) {
-        if (m.id == assistantId) return m.copyWith(toolResults: toolResults);
-        return m;
-      }).toList(),
-    ));
+    _updateConversationById(
+      convId,
+      (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == assistantId) return m.copyWith(toolResults: toolResults);
+          return m;
+        }).toList(),
+      ),
+    );
 
     // Phase 3.5: 把 image_generate 产生的媒体附件写回发起调用的 assistant 消息
     // (由 GeneratedImageBubble 通过 metadata.type == 'generated_image' 渲染)
     for (final result in allResults) {
       if (result.generatedMedia is MediaAttachment) {
         final att = result.generatedMedia as MediaAttachment;
-        _updateConversationById(convId, (conv) => conv.copyWith(
-          messages: conv.messages.map((m) {
-            if (m.id == assistantId) {
-              final existingAtt =
-                  List<MediaAttachment>.from(m.mediaAttachments ?? const []);
-              existingAtt.add(att);
-              final meta = Map<String, dynamic>.from(m.metadata ?? const {});
-              meta['type'] = 'generated_image';
-              meta['pendingImageGeneration'] = false;
-              meta['generatedImageLibraryId'] = att.libraryId;
-              if (result.generatedMetadata != null) {
-                meta['generatedImage'] = result.generatedMetadata;
+        _updateConversationById(
+          convId,
+          (conv) => conv.copyWith(
+            messages: conv.messages.map((m) {
+              if (m.id == assistantId) {
+                final existingAtt = List<MediaAttachment>.from(
+                  m.mediaAttachments ?? const [],
+                );
+                existingAtt.add(att);
+                final meta = Map<String, dynamic>.from(m.metadata ?? const {});
+                meta['type'] = 'generated_image';
+                meta['pendingImageGeneration'] = false;
+                meta['generatedImageLibraryId'] = att.libraryId;
+                if (result.generatedMetadata != null) {
+                  meta['generatedImage'] = result.generatedMetadata;
+                }
+                return m.copyWith(
+                  mediaAttachments: existingAtt,
+                  metadata: meta,
+                );
               }
-              return m.copyWith(
-                mediaAttachments: existingAtt,
-                metadata: meta,
-              );
-            }
-            return m;
-          }).toList(),
-        ));
+              return m;
+            }).toList(),
+          ),
+        );
       }
     }
 
@@ -1904,7 +2047,10 @@ Wrap the plan JSON in a ```json code block.''';
     _updateConversationById(
       convId,
       (conv) => conv.copyWith(
-        messages: [...conv.messages, Message.streamingAssistant(id: newAssistantId)],
+        messages: [
+          ...conv.messages,
+          Message.streamingAssistant(id: newAssistantId),
+        ],
       ),
     );
     state = state.copyWith(isStreaming: true);
@@ -1924,10 +2070,7 @@ Wrap the plan JSON in a ```json code block.''';
   /// 找到对应 message → 调 SD provider → 导入新 bytes →
   /// 追加到该消息的 `mediaAttachments` 末尾（历史保留），并把 metadata 中
   /// `generatedImageLibraryId` 指向最新一张。
-  Future<void> regenerateGeneratedImage(
-    String convId,
-    String messageId,
-  ) async {
+  Future<void> regenerateGeneratedImage(String convId, String messageId) async {
     final conv = state.conversationsCache[convId];
     if (conv == null) return;
 
@@ -1946,7 +2089,9 @@ Wrap the plan JSON in a ```json code block.''';
       orElse: () => ToolCall(id: '', name: '', arguments: const {}),
     );
     if (imageTc == null || imageTc.id.isEmpty) {
-      debugPrint('[ChatNotifier] regenerateGeneratedImage: no image_generate toolCall');
+      debugPrint(
+        '[ChatNotifier] regenerateGeneratedImage: no image_generate toolCall',
+      );
       return;
     }
 
@@ -1963,21 +2108,25 @@ Wrap the plan JSON in a ```json code block.''';
     final imageProvider = provider as ImageGenerationProvider;
 
     // 标记 regenerating=true（气泡据此显示 loading）
-    _updateConversationById(convId, (conv) => conv.copyWith(
-      messages: conv.messages.map((m) {
-        if (m.id == messageId) {
-          final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
-          newMeta['regenerating'] = true;
-          return m.copyWith(metadata: newMeta);
-        }
-        return m;
-      }).toList(),
-    ));
+    _updateConversationById(
+      convId,
+      (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == messageId) {
+            final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+            newMeta['regenerating'] = true;
+            return m.copyWith(metadata: newMeta);
+          }
+          return m;
+        }).toList(),
+      ),
+    );
 
     try {
       final result = await imageProvider.generateImage(
         config: llmConfig,
-        prompt: generated['prompt'] as String? ??
+        prompt:
+            generated['prompt'] as String? ??
             generated['originalPrompt'] as String? ??
             '',
         negativePrompt: null,
@@ -2000,38 +2149,41 @@ Wrap the plan JSON in a ```json code block.''';
       newGenerated['info'] = result.info;
       newGenerated['regeneratedAt'] = DateTime.now().toIso8601String();
 
-      _updateConversationById(convId, (conv) => conv.copyWith(
-        messages: conv.messages.map((m) {
-          if (m.id == messageId) {
-            final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
-            newMeta['regenerating'] = false;
-            newMeta['generatedImageLibraryId'] = att.libraryId;
-            newMeta['generatedImage'] = newGenerated;
-            final newAtts =
-                List<MediaAttachment>.from(m.mediaAttachments ?? const [])
-                  ..add(att);
-            return m.copyWith(
-              mediaAttachments: newAtts,
-              metadata: newMeta,
-            );
-          }
-          return m;
-        }).toList(),
-      ));
+      _updateConversationById(
+        convId,
+        (conv) => conv.copyWith(
+          messages: conv.messages.map((m) {
+            if (m.id == messageId) {
+              final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+              newMeta['regenerating'] = false;
+              newMeta['generatedImageLibraryId'] = att.libraryId;
+              newMeta['generatedImage'] = newGenerated;
+              final newAtts = List<MediaAttachment>.from(
+                m.mediaAttachments ?? const [],
+              )..add(att);
+              return m.copyWith(mediaAttachments: newAtts, metadata: newMeta);
+            }
+            return m;
+          }).toList(),
+        ),
+      );
     } catch (e) {
       debugPrint('[ChatNotifier] regenerateGeneratedImage failed: $e');
       // 清除 regenerating 标志
-      _updateConversationById(convId, (conv) => conv.copyWith(
-        messages: conv.messages.map((m) {
-          if (m.id == messageId) {
-            final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
-            newMeta['regenerating'] = false;
-            newMeta['regenerateError'] = e.toString();
-            return m.copyWith(metadata: newMeta);
-          }
-          return m;
-        }).toList(),
-      ));
+      _updateConversationById(
+        convId,
+        (conv) => conv.copyWith(
+          messages: conv.messages.map((m) {
+            if (m.id == messageId) {
+              final newMeta = Map<String, dynamic>.from(m.metadata ?? const {});
+              newMeta['regenerating'] = false;
+              newMeta['regenerateError'] = e.toString();
+              return m.copyWith(metadata: newMeta);
+            }
+            return m;
+          }).toList(),
+        ),
+      );
     }
   }
 
@@ -2061,19 +2213,22 @@ Wrap the plan JSON in a ```json code block.''';
     if (targetIdx < 0) return;
     if (conv.messages[targetIdx].status == MessageStatus.completed) return;
 
-    _updateConversationById(convId, (c) => c.copyWith(
-      messages: c.messages.map((m) {
-        if (m.id == assistantId) {
-          return m.copyWith(
-            content: content,
-            thinking: thinking,
-            toolCalls: toolCalls.isNotEmpty ? toolCalls : null,
-            status: MessageStatus.completed,
-          );
-        }
-        return m;
-      }).toList(),
-    ));
+    _updateConversationById(
+      convId,
+      (c) => c.copyWith(
+        messages: c.messages.map((m) {
+          if (m.id == assistantId) {
+            return m.copyWith(
+              content: content,
+              thinking: thinking,
+              toolCalls: toolCalls.isNotEmpty ? toolCalls : null,
+              status: MessageStatus.completed,
+            );
+          }
+          return m;
+        }).toList(),
+      ),
+    );
 
     _activeStreams.remove(assistantId)?.close();
     _activeThinkingStreams.remove(assistantId)?.close();
@@ -2086,14 +2241,16 @@ Wrap the plan JSON in a ```json code block.''';
       'completionTokens=${usage?.completionTokens}',
     );
     unawaited(
-      ref.read(statsProvider.notifier).recordUsage(
-        providerId: conv.config.providerId,
-        providerName: conv.config.providerName.isNotEmpty
-            ? conv.config.providerName
-            : conv.config.providerId,
-        promptTokens: usage?.promptTokens ?? 0,
-        completionTokens: usage?.completionTokens ?? 0,
-      ),
+      ref
+          .read(statsProvider.notifier)
+          .recordUsage(
+            providerId: conv.config.providerId,
+            providerName: conv.config.providerName.isNotEmpty
+                ? conv.config.providerName
+                : conv.config.providerId,
+            promptTokens: usage?.promptTokens ?? 0,
+            completionTokens: usage?.completionTokens ?? 0,
+          ),
     );
 
     if (toolCalls.isNotEmpty) {
@@ -2152,9 +2309,9 @@ Wrap the plan JSON in a ```json code block.''';
       final provider = ProviderFactory.get(convConfig.providerId);
       final srcMsgId = assistantMsg.id;
       unawaited(
-        _memoryExtractor
-            .extract(provider: provider, config: convConfig)
-            .then((extractions) {
+        _memoryExtractor.extract(provider: provider, config: convConfig).then((
+          extractions,
+        ) {
           if (extractions.isNotEmpty) {
             _memoryExtractor.bufferExtractions(extractions);
             if (_memoryExtractor.shouldFlush) {
@@ -2205,17 +2362,20 @@ Wrap the plan JSON in a ```json code block.''';
   // ── 错误处理 ──
 
   void _setError(String convId, String message, String assistantId) {
-    _updateConversationById(convId, (conv) => conv.copyWith(
-      messages: conv.messages.map((m) {
-        if (m.id == assistantId) {
-          return m.copyWith(
-            status: MessageStatus.error,
-            errorMessage: message,
-          );
-        }
-        return m;
-      }).toList(),
-    ));
+    _updateConversationById(
+      convId,
+      (conv) => conv.copyWith(
+        messages: conv.messages.map((m) {
+          if (m.id == assistantId) {
+            return m.copyWith(
+              status: MessageStatus.error,
+              errorMessage: message,
+            );
+          }
+          return m;
+        }).toList(),
+      ),
+    );
     state = state.copyWith(
       isStreaming: false,
       error: message,
@@ -2244,9 +2404,10 @@ Wrap the plan JSON in a ```json code block.''';
     );
 
     // 移除最后一条 assistant 消息
-    _updateConversationById(convId, (c) => c.copyWith(
-      messages: c.messages.sublist(0, c.messages.length - 1),
-    ));
+    _updateConversationById(
+      convId,
+      (c) => c.copyWith(messages: c.messages.sublist(0, c.messages.length - 1)),
+    );
 
     if (lastUserIdx >= 0) {
       final lastUserContent = messages[lastUserIdx].content;
@@ -2315,7 +2476,9 @@ Wrap the plan JSON in a ```json code block.''';
     for (final session in sessions) {
       if (session.status == SessionStatus.running) {
         sessionNotifier.updateSubAgentStatus(session.id, SessionStatus.failed);
-        debugPrint('[ChatNotifier] stopStreaming: 将子 Agent "${session.title}" 标记为 failed');
+        debugPrint(
+          '[ChatNotifier] stopStreaming: 将子 Agent "${session.title}" 标记为 failed',
+        );
       }
     }
 
@@ -2419,10 +2582,7 @@ Wrap the plan JSON in a ```json code block.''';
     if (tools.isNotEmpty) {
       final toolDefsMap = tools.map((t) => t.toOpenAiSchema()).toList();
       sections.add(
-        _cacheManager.buildToolSection(
-          toolDefsMap.toString(),
-          ttlSeconds: 300,
-        ),
+        _cacheManager.buildToolSection(toolDefsMap.toString(), ttlSeconds: 300),
       );
     }
 
@@ -2437,9 +2597,7 @@ Wrap the plan JSON in a ```json code block.''';
     int hitCount = 0;
     int missCount = 0;
     for (final section in collection.sections) {
-      final existing = cached.sections.where(
-        (s) => s.id == section.id,
-      );
+      final existing = cached.sections.where((s) => s.id == section.id);
       if (existing.isNotEmpty &&
           !existing.first.isExpired &&
           existing.first.content == section.content) {
@@ -2457,18 +2615,22 @@ Wrap the plan JSON in a ```json code block.''';
             : cfg.providerId;
         if (hitCount > 0) {
           unawaited(
-            ref.read(statsProvider.notifier).recordCacheHit(
-              providerId: providerId,
-              providerName: providerName,
-            ),
+            ref
+                .read(statsProvider.notifier)
+                .recordCacheHit(
+                  providerId: providerId,
+                  providerName: providerName,
+                ),
           );
         }
         if (missCount > 0) {
           unawaited(
-            ref.read(statsProvider.notifier).recordCacheMiss(
-              providerId: providerId,
-              providerName: providerName,
-            ),
+            ref
+                .read(statsProvider.notifier)
+                .recordCacheMiss(
+                  providerId: providerId,
+                  providerName: providerName,
+                ),
           );
         }
       }
@@ -2508,16 +2670,15 @@ Wrap the plan JSON in a ```json code block.''';
       );
       final topic =
           JsonExtractor.tryExtractField(response.content, 'topic') ??
-              response.content.trim();
+          response.content.trim();
       if (topic.isEmpty) return;
       final sanitized = topic.length > 25 ? topic.substring(0, 25) : topic;
       _updateConversationById(convId, (conv) {
         conv.title = sanitized;
         _convService.renameConversation(conv.id, sanitized);
-        ref.read(conversationListProvider.notifier).updateTitle(
-          conv.id,
-          sanitized,
-        );
+        ref
+            .read(conversationListProvider.notifier)
+            .updateTitle(conv.id, sanitized);
         return conv;
       });
     } catch (_) {}
@@ -2539,6 +2700,4 @@ Wrap the plan JSON in a ```json code block.''';
 // Provider
 // =============================================================================
 
-final chatProvider = NotifierProvider<ChatNotifier, ChatData>(
-  ChatNotifier.new,
-);
+final chatProvider = NotifierProvider<ChatNotifier, ChatData>(ChatNotifier.new);

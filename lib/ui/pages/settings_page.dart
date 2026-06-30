@@ -118,9 +118,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ModelSelectionPage(),
-                ),
+                MaterialPageRoute(builder: (_) => const ModelSelectionPage()),
               );
             },
           ),
@@ -175,8 +173,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             title: Text(l10n.settingsLightweightMode),
             subtitle: Text(l10n.settingsLightweightModeSubtitle),
             value: state.lightweightSystemPrompt,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setLightweightSystemPrompt(v),
+            onChanged: (v) => ref
+                .read(settingsProvider.notifier)
+                .setLightweightSystemPrompt(v),
             secondary: Icon(
               Icons.flash_on_outlined,
               color: theme.colorScheme.primary,
@@ -248,8 +247,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                tileColor: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
+                tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 onTap: () {
                   Navigator.of(context).pushNamed('/workspace');
                 },
@@ -259,8 +259,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
           const Divider(height: 24),
 
-          // 插件管理
-          _SectionHeader(l10n.pluginAppBarTitle),
+          // 额外功能（原"插件管理"）— 现在涵盖插件 + MCP 两类扩展
+          _SectionHeader(l10n.extraFeaturesTitle),
           const SizedBox(height: 8),
           ListTile(
             leading: Icon(
@@ -277,6 +277,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             onTap: () {
               Navigator.of(context).pushNamed('/plugins');
+            },
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: Icon(Icons.dns_outlined, color: theme.colorScheme.primary),
+            title: Text(l10n.mcpAppBarTitle),
+            subtitle: Text(l10n.mcpShortcut),
+            trailing: const Icon(Icons.chevron_right),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.5,
+            ),
+            onTap: () {
+              Navigator.of(context).pushNamed('/mcp');
             },
           ),
 
@@ -307,10 +323,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _SectionHeader(l10n.settingsSectionAbout),
           const SizedBox(height: 8),
           ListTile(
-            leading: Icon(
-              Icons.info_outline,
-              color: theme.colorScheme.primary,
-            ),
+            leading: Icon(Icons.info_outline, color: theme.colorScheme.primary),
             title: const Text('Tessera'),
             subtitle: const Text('v1.0.0'),
             trailing: const Icon(Icons.chevron_right),
@@ -324,10 +337,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: 12),
           ListTile(
-            leading: Icon(
-              Icons.open_in_new,
-              color: theme.colorScheme.primary,
-            ),
+            leading: Icon(Icons.open_in_new, color: theme.colorScheme.primary),
             title: const Text('GitHub'),
             subtitle: const Text('Check out the source code'),
             trailing: const Icon(Icons.chevron_right),
@@ -560,10 +570,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => ModelEditPage(
-                      providerId: providerId,
-                      config: config,
-                    ),
+                    builder: (_) =>
+                        ModelEditPage(providerId: providerId, config: config),
                   ),
                 );
               },
@@ -697,34 +705,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      children: [
-                        'openai',
-                        'anthropic',
-                        'ollama',
-                        'google',
-                        'sd_api',
-                      ].map(
-                        (fmt) {
-                          final isSel = fmt == selectedFormat;
-                          return ChoiceChip(
-                            label: Text(
-                              LlmProviderConfig.formatDisplayName(fmt),
-                            ),
-                            selected: isSel,
-                            onSelected: (_) {
-                              setDlgState(() {
-                                selectedFormat = fmt;
-                                // 用户切换到新格式时,如果 baseUrl 仍为空,自动填入默认值
-                                if (baseUrlCtrl.text.isEmpty) {
-                                  baseUrlCtrl.text =
-                                      LlmProviderConfig.defaultBaseUrlFor(fmt);
-                                }
-                              });
-                            },
-                            visualDensity: VisualDensity.compact,
-                          );
-                        },
-                      ).toList(),
+                      children:
+                          [
+                            'openai',
+                            'anthropic',
+                            'ollama',
+                            'google',
+                            'sd_api',
+                          ].map((fmt) {
+                            final isSel = fmt == selectedFormat;
+                            return ChoiceChip(
+                              label: Text(
+                                LlmProviderConfig.formatDisplayName(fmt),
+                              ),
+                              selected: isSel,
+                              onSelected: (_) {
+                                setDlgState(() {
+                                  selectedFormat = fmt;
+                                  // 用户切换到新格式时,如果 baseUrl 仍为空,自动填入默认值
+                                  if (baseUrlCtrl.text.isEmpty) {
+                                    baseUrlCtrl.text =
+                                        LlmProviderConfig.defaultBaseUrlFor(
+                                          fmt,
+                                        );
+                                  }
+                                });
+                              },
+                              visualDensity: VisualDensity.compact,
+                            );
+                          }).toList(),
                     ),
                     if (selectedFormat == 'sd_api') ...[
                       const SizedBox(height: 8),
@@ -808,12 +817,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
 
     if (result != null) {
-      await ref.read(settingsProvider.notifier).addProviderConfig(
-        format: result['format']!,
-        name: result['name']!,
-        apiKey: result['apiKey']!,
-        baseUrl: result['baseUrl']!,
-      );
+      await ref
+          .read(settingsProvider.notifier)
+          .addProviderConfig(
+            format: result['format']!,
+            name: result['name']!,
+            apiKey: result['apiKey']!,
+            baseUrl: result['baseUrl']!,
+          );
     }
   }
 
@@ -903,15 +914,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
 
     if (result != null) {
-      await ref.read(settingsProvider.notifier).updateProviderConfig(
-        providerId,
-        name: result['name'],
-        apiKey: result['apiKey'],
-        baseUrl: result['baseUrl'],
-        clearName: result['name']!.isEmpty,
-        clearApiKey: result['apiKey']!.isEmpty,
-        clearBaseUrl: result['baseUrl']!.isEmpty,
-      );
+      await ref
+          .read(settingsProvider.notifier)
+          .updateProviderConfig(
+            providerId,
+            name: result['name'],
+            apiKey: result['apiKey'],
+            baseUrl: result['baseUrl'],
+            clearName: result['name']!.isEmpty,
+            clearApiKey: result['apiKey']!.isEmpty,
+            clearBaseUrl: result['baseUrl']!.isEmpty,
+          );
     }
   }
 
@@ -942,7 +955,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
 
     if (confirmed == true) {
-      await ref.read(settingsProvider.notifier).removeProviderConfig(providerId);
+      await ref
+          .read(settingsProvider.notifier)
+          .removeProviderConfig(providerId);
     }
   }
 

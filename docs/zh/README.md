@@ -187,6 +187,7 @@ tessera/
 - [**LLM 提供商抽象**](llm-providers.md) —— 跨 OpenAI / Anthropic / Ollama / Google 的统一 `LlmProvider` 接口、`Stream<StreamChunk>` 流式协议、`LlmProviderConfig`、`JsonExtractor` 4 步结构化输出解析
 - [**能力转译**](capability-adapter.md) —— 多模态路由：视觉 / 音频 / 文生图 / TTS 子模型如何以 function-call 工具形式暴露给纯文本主模型，以及基于 slot 的 `ModelSelectionConfig`
 - [**工作空间工具**](workspace-tools.md) —— 沙箱化的本地文件工具（`workspace_list/read/search/write/edit/patch/mkdir/delete`）：按行读取、stale-read 强制、每次写操作的用户审批，以及路径越权检查
+- [**MCP 服务器**](mcp.md) —— 通过 `mcp_dart` 连接外部 Model Context Protocol 服务器（stdio + HTTP/SSE），工具以 `{serverId}__{toolName}` 命名空间化，与 Lua 插件共享同一 `ToolRegistry` / `discover` 流程
 - [**发现系统**](discover-system.md) —— tag / capability 索引：`DiscoverManager` 生成紧凑的 skill 目录，`discover` 工具返回轻量摘要，`ToolCallValidator` 在 LLM 调用参数错误时返回完整 schema
 - [**子 Agent**](sub-agents.md) —— `SubAgentManager` 并行流式执行多个子任务，每个任务分配独立 session 卡片、专用系统提示词以及 `SubAgentStreamHandle` 用于实时 delta 聚合
 - [**上下文窗口管理**](context-window.md) —— 客户端 token 预算强制：`TokenCounter`（CJK 感知）、内置模型上下文窗口表与用户覆盖值、80% 用量阈值、以及通过 LLM 摘要最早消息的自动压缩
