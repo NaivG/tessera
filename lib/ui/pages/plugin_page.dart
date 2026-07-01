@@ -1,3 +1,13 @@
+// =============================================================================
+// PluginPage · Tessera v1
+//
+// 插件管理页面 — 分为三个部分：
+//   1. 已安装插件 — 可启用/禁用和卸载
+//   2. 捆绑插件源 — 只显示安装按钮，无启用/禁用开关
+//   3. 从文件安装 — 选择 .plugin 文件安装
+// 设计稿：docs/zh/design-system.md §4 (plugins 行)
+// =============================================================================
+
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +16,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
 
 import '../../plugin/plugin.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
+import '../widgets/subtle_action.dart';
 
 /// 插件管理页面
 ///
@@ -75,7 +90,9 @@ class _PluginPageState extends ConsumerState<PluginPage> {
       final ok = await _registry.enable(pluginId);
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.pluginEnableFailed(entry.metadata.name))),
+          SnackBar(
+            content: Text(l10n.pluginEnableFailed(entry.metadata.name)),
+          ),
         );
       }
     }
@@ -143,20 +160,26 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             children: [
               Text(
                 '${meta.name} v${meta.version}',
-                style: theme.textTheme.titleMedium,
+                style: TesseraTypography.titleSm(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
               if (meta.author.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: TesseraSpace.s1),
                 Text(
                   l10n.pluginByAuthor(meta.author),
-                  style: theme.textTheme.bodySmall,
+                  style: TesseraTypography.bodySm(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
               if (meta.description.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: TesseraSpace.s2),
                 Text(
                   meta.description,
-                  style: theme.textTheme.bodyMedium,
+                  style: TesseraTypography.bodyMd(
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ],
             ],
@@ -166,7 +189,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(l10n.commonCancel),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.commonConfirm),
             ),
@@ -186,9 +209,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.pluginInstallSuccess(meta.name)),
-            ),
+            SnackBar(content: Text(l10n.pluginInstallSuccess(meta.name))),
           );
         }
       } else {
@@ -200,9 +221,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
       setState(() => _loading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.pluginInvalidZip(e.toString())),
-          ),
+          SnackBar(content: Text(l10n.pluginInvalidZip(e.toString()))),
         );
       }
     }
@@ -263,8 +282,14 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.pluginAppBarTitle)),
-      body: _buildBody(theme, l10n),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(title: l10n.pluginAppBarTitle, showBackButton: true),
+            Expanded(child: _buildBody(theme, l10n)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -279,15 +304,26 @@ class _PluginPageState extends ConsumerState<PluginPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
-            const SizedBox(height: 16),
-            Text(l10n.pluginLoadError, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(_error!, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 16),
-            FilledButton.tonalIcon(
+            const SizedBox(height: TesseraSpace.s4),
+            Text(
+              l10n.pluginLoadError,
+              style: TesseraTypography.titleSm(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: TesseraSpace.s2),
+            Text(
+              _error!,
+              style: TesseraTypography.bodySm(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: TesseraSpace.s4),
+            SubtleAction(
+              label: l10n.pluginRetry,
+              icon: Icons.refresh,
+              kind: SubtleActionKind.secondary,
               onPressed: _load,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(l10n.pluginRetry),
             ),
           ],
         ),
@@ -302,11 +338,15 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.extension_off, size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
+            Icon(
+              Icons.extension_off,
+              size: 64,
+              color: theme.colorScheme.outline,
+            ),
+            const SizedBox(height: TesseraSpace.s4),
             Text(
               l10n.pluginEmpty,
-              style: theme.textTheme.titleMedium?.copyWith(
+              style: TesseraTypography.titleSm(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -315,40 +355,54 @@ class _PluginPageState extends ConsumerState<PluginPage> {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          // --- 已安装插件 ---
-          if (installed.isNotEmpty) ...[
-            _buildSectionHeader(
-              theme: theme,
-              title: l10n.pluginSectionInstalled,
-              count: installed.length,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: TesseraContainer.formMaxWidth,
+        ),
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              TesseraSpace.s4,
+              TesseraSpace.s2,
+              TesseraSpace.s4,
+              TesseraSpace.s6,
             ),
-            ...installed.map((e) => _buildInstalledCard(theme, l10n, e)),
-            const SizedBox(height: 12),
-          ],
+            children: [
+              // --- 已安装插件 ---
+              if (installed.isNotEmpty) ...[
+                _buildSectionHeader(
+                  theme: theme,
+                  title: l10n.pluginSectionInstalled,
+                  count: installed.length,
+                ),
+                ...installed.map(
+                  (e) => _buildInstalledCard(theme, l10n, e),
+                ),
+                const SizedBox(height: TesseraSpace.s3),
+              ],
 
-          // --- 捆绑插件源 ---
-          if (bundled.isNotEmpty) ...[
-            _buildSectionHeader(
-              theme: theme,
-              title: l10n.pluginSectionBundled,
-              count: bundled.length,
-            ),
-            ...bundled.map((e) => _buildBundledCard(theme, l10n, e)),
-            const SizedBox(height: 12),
-          ],
+              // --- 捆绑插件源 ---
+              if (bundled.isNotEmpty) ...[
+                _buildSectionHeader(
+                  theme: theme,
+                  title: l10n.pluginSectionBundled,
+                  count: bundled.length,
+                ),
+                ...bundled.map((e) => _buildBundledCard(theme, l10n, e)),
+                const SizedBox(height: TesseraSpace.s3),
+              ],
 
-          // --- 从文件安装 ---
-          _buildSectionHeader(
-            theme: theme,
-            title: l10n.pluginSectionInstallFromFile,
+              // --- 从文件安装 ---
+              _buildSectionHeader(
+                theme: theme,
+                title: l10n.pluginSectionInstallFromFile,
+              ),
+              _buildInstallFromFileCard(theme, l10n),
+            ],
           ),
-          _buildInstallFromFileCard(theme, l10n),
-        ],
+        ),
       ),
     );
   }
@@ -363,30 +417,33 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     int? count,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
       child: Row(
         children: [
           Text(
             title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: TesseraTypography.titleSm(
+              color: theme.colorScheme.onSurface,
+            ).copyWith(fontWeight: FontWeight.w600),
           ),
           if (count != null) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: TesseraSpace.s2),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              padding: const EdgeInsets.symmetric(
+                horizontal: TesseraSpace.s2,
+                vertical: TesseraSpace.s0 + 1,
+              ),
               decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(TesseraRadius.sm),
               ),
               child: Text(
                 '$count',
-                style: TextStyle(
-                  fontSize: 11,
+                style: TesseraTypography.bodySm(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ).copyWith(
                   fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSecondaryContainer,
+                  fontSize: 11,
                 ),
               ),
             ),
@@ -408,14 +465,10 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     final meta = entry.metadata;
     final isActive = _activeIds.contains(meta.id);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.all(TesseraSpace.s3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -424,19 +477,19 @@ class _PluginPageState extends ConsumerState<PluginPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 插件图标
-                CircleAvatar(
-                  backgroundColor: isActive
-                      ? theme.colorScheme.primaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
-                  child: Icon(
-                    Icons.extension,
-                    size: 20,
-                    color: isActive
-                        ? theme.colorScheme.onPrimaryContainer
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
+              CircleAvatar(
+                backgroundColor: isActive
+                    ? theme.colorScheme.surfaceContainerHigh
+                    : theme.colorScheme.surfaceContainer,
+                child: Icon(
+                  Icons.extension,
+                  size: 20,
+                  color: isActive
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 12),
+              ),
+                const SizedBox(width: TesseraSpace.s3),
                 // 标题和元数据
                 Expanded(
                   child: Column(
@@ -444,30 +497,30 @@ class _PluginPageState extends ConsumerState<PluginPage> {
                     children: [
                       Text(
                         meta.name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TesseraTypography.titleSm(
+                          color: theme.colorScheme.onSurface,
+                        ).copyWith(fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: TesseraSpace.s0 + 2),
                       Row(
                         children: [
                           _buildTag(
                             l10n.pluginInstalled,
-                            Colors.green,
+                            theme.colorScheme.primary,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: TesseraSpace.s2),
                           Text(
                             'v${meta.version}',
-                            style: theme.textTheme.labelSmall?.copyWith(
+                            style: TesseraTypography.bodySm(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                           if (meta.author.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: TesseraSpace.s2),
                             Flexible(
                               child: Text(
                                 l10n.pluginByAuthor(meta.author),
-                                style: theme.textTheme.labelSmall?.copyWith(
+                                style: TesseraTypography.bodySm(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -489,12 +542,12 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             ),
             // --- 描述 ---
             if (meta.description.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: TesseraSpace.s2),
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: TesseraSpace.s2),
                 child: Text(
                   meta.description,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: TesseraTypography.bodySm(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 2,
@@ -503,7 +556,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
               ),
             ],
             // --- 操作按钮 ---
-            const SizedBox(height: 6),
+            const SizedBox(height: TesseraSpace.s2),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -514,13 +567,12 @@ class _PluginPageState extends ConsumerState<PluginPage> {
                   color: theme.colorScheme.error,
                   onTap: () => _uninstall(entry),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: TesseraSpace.s2),
                 Text(
                   meta.id,
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: TesseraTypography.bodySm(
                     color: theme.colorScheme.outline,
-                    fontSize: 10,
-                  ),
+                  ).copyWith(fontSize: 10),
                 ),
               ],
             ),
@@ -541,14 +593,10 @@ class _PluginPageState extends ConsumerState<PluginPage> {
   ) {
     final meta = entry.metadata;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.all(TesseraSpace.s3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -557,44 +605,44 @@ class _PluginPageState extends ConsumerState<PluginPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
-                  backgroundColor: theme.colorScheme.tertiaryContainer,
+                  backgroundColor: theme.colorScheme.surfaceContainerHigh,
                   child: Icon(
                     Icons.extension,
                     size: 20,
-                    color: theme.colorScheme.onTertiaryContainer,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: TesseraSpace.s3),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         meta.name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TesseraTypography.titleSm(
+                          color: theme.colorScheme.onSurface,
+                        ).copyWith(fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: TesseraSpace.s0 + 2),
                       Row(
                         children: [
                           _buildTag(
                             l10n.pluginBundled,
                             theme.colorScheme.tertiary,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: TesseraSpace.s2),
                           Text(
                             'v${meta.version}',
-                            style: theme.textTheme.labelSmall?.copyWith(
+                            style: TesseraTypography.bodySm(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                           if (meta.author.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: TesseraSpace.s2),
                             Flexible(
                               child: Text(
                                 l10n.pluginByAuthor(meta.author),
-                                style: theme.textTheme.labelSmall?.copyWith(
+                                style: TesseraTypography.bodySm(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -610,10 +658,10 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             ),
             // --- 描述 ---
             if (meta.description.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: TesseraSpace.s2),
               Text(
                 meta.description,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: TesseraTypography.bodySm(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 maxLines: 2,
@@ -621,7 +669,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
               ),
             ],
             // --- 操作按钮 ---
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -632,13 +680,12 @@ class _PluginPageState extends ConsumerState<PluginPage> {
                   color: theme.colorScheme.primary,
                   onTap: () => _installFromAssets(entry),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: TesseraSpace.s2),
                 Text(
                   meta.id,
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: TesseraTypography.bodySm(
                     color: theme.colorScheme.outline,
-                    fontSize: 10,
-                  ),
+                  ).copyWith(fontSize: 10),
                 ),
               ],
             ),
@@ -656,55 +703,48 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     ThemeData theme,
     AppLocalizations l10n,
   ) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.all(TesseraSpace.s5),
         onTap: _pickAndInstallPlugin,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: theme.colorScheme.secondaryContainer,
-                child: Icon(
-                  Icons.file_open,
-                  size: 20,
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.pluginInstallFromZip,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.pluginInstallFromFileAction,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 16,
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              child: Icon(
+                Icons.file_open,
+                size: 20,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: TesseraSpace.s4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.pluginInstallFromZip,
+                    style: TesseraTypography.titleSm(
+                      color: theme.colorScheme.onSurface,
+                    ).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: TesseraSpace.s0 + 2),
+                  Text(
+                    l10n.pluginInstallFromFileAction,
+                    style: TesseraTypography.bodySm(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );
@@ -716,10 +756,13 @@ class _PluginPageState extends ConsumerState<PluginPage> {
 
   Widget _buildTag(String label, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s2,
+        vertical: TesseraSpace.s0 + 1,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(TesseraRadius.sm - 4),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
@@ -743,10 +786,13 @@ class _PluginPageState extends ConsumerState<PluginPage> {
     return TextButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 16),
-      label: Text(label, style: TextStyle(fontSize: 12)),
+      label: Text(label, style: TesseraTypography.bodySm()),
       style: TextButton.styleFrom(
         foregroundColor: color,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s2,
+          vertical: TesseraSpace.s1,
+        ),
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),

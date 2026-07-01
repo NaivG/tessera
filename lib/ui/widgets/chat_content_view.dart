@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
 import '../../core/core.dart';
 import '../../providers/providers.dart';
-import 'chat_bubble.dart';
+import 'composer.dart';
+import 'flat_message.dart';
 import 'generated_image_bubble.dart';
-import 'message_input.dart';
 import 'plan_block.dart';
 import 'processing_block.dart';
 import 'read_only_banner.dart';
 import 'sub_agent_card.dart';
+
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
 
 /// 聊天内容视图 — 消息列表 + 输入栏
 class ChatContentView extends ConsumerStatefulWidget {
@@ -116,7 +119,7 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
                     }
 
                     // 普通消息
-                    return ChatBubble(
+                    return FlatMessage(
                       key: ValueKey(msg.id),
                       message: msg,
                       userAvatarPath: userAvatarPath,
@@ -154,10 +157,11 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
           ),
         // 输入栏 — 仅当 displayed 对话就是 running 对话时可输入
         // (新草稿 + 无 running 也可输入;只读视图禁用)
-        MessageInput(
+        Composer(
           enabled: data.runningConversationId == null
               ? !data.isPreprocessing
               : data.isDisplayedRunning && !data.isPreprocessing,
+          isSending: data.runningConversationId != null,
           onSend: widget.onSend,
         ),
       ],
@@ -166,6 +170,7 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
 
   Widget _buildWelcomeView(ThemeData theme) {
     final l10n = AppLocalizations.of(context)!;
+    final scheme = theme.colorScheme;
     final descriptions = <String>[
       l10n.chatWelcomeDesc1,
       l10n.chatWelcomeDesc2,
@@ -174,29 +179,27 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
     ];
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s6,
+          vertical: TesseraSpace.s12,
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 第一行 —— 纯文字 Logo，左对齐
             Text(
               'Tessera',
-              style: theme.textTheme.displayLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.normal,
-              ),
+              style: TesseraTypography.displayLg(color: scheme.primary),
             ),
-            const SizedBox(height: 16),
-            // 第二行 —— 打字机轮播动态描述，左对齐
+            const SizedBox(height: TesseraSpace.s4),
             SizedBox(
               width: MediaQuery.of(context).size.width * 0.8,
               child: AnimatedTextKit(
                 animatedTexts: descriptions.map(
                   (desc) => TypewriterAnimatedText(
                     desc,
-                    textStyle: theme.textTheme.displaySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    textStyle: TesseraTypography.displayLg(
+                      color: scheme.onSurfaceVariant,
                     ),
                     speed: const Duration(milliseconds: 100),
                   ),
@@ -206,7 +209,7 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
                 displayFullTextOnTap: true,
               ),
             ),
-            const SizedBox(height: 64),
+            const SizedBox(height: TesseraSpace.s16),
           ],
         ),
       ),

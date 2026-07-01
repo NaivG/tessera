@@ -143,7 +143,7 @@ class ConversationMenu extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      _statusIcon(session.status),
+                      _statusIcon(context, session.status),
                     ],
                   ),
                 ),
@@ -170,20 +170,21 @@ class ConversationMenu extends StatelessWidget {
     }
   }
 
-  Widget _statusIcon(SessionStatus status) {
+  Widget _statusIcon(BuildContext context, SessionStatus status) {
+    final scheme = Theme.of(context).colorScheme;
     switch (status) {
       case SessionStatus.active:
-        return const Icon(Icons.circle, size: 10, color: Colors.green);
+        return Icon(Icons.circle, size: 10, color: scheme.tertiary);
       case SessionStatus.running:
-        return const SizedBox(
+        return SizedBox(
           width: 12,
           height: 12,
           child: CircularProgressIndicator(strokeWidth: 2),
         );
       case SessionStatus.completed:
-        return const Icon(Icons.check_circle, size: 14, color: Colors.green);
+        return Icon(Icons.check_circle, size: 14, color: scheme.tertiary);
       case SessionStatus.failed:
-        return const Icon(Icons.error, size: 14, color: Colors.red);
+        return Icon(Icons.error, size: 14, color: scheme.error);
     }
   }
 }

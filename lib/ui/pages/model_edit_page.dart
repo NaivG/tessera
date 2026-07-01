@@ -1,3 +1,15 @@
+// =============================================================================
+// ModelEditPage · Tessera v1
+//
+// 编辑模型页面：
+//   - 带自动补全的模型 ID 输入框（从 API 获取所有模型 ID）
+//   - 添加图标按钮
+//   - 已添加模型列表（可选中/删除）
+//   - 当从自动补全下拉中选择已有模型时，自动从 API 获取模型信息，
+//     并弹出类型与标签选择对话框供用户确认后添加。
+// 设计稿：docs/zh/design-system.md §4 (model-edit 行)
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
@@ -8,6 +20,10 @@ import '../../models/model_info.dart';
 import '../../utils/model_context_defaults.dart';
 import '../../llm/provider_factory.dart';
 import '../../providers/providers.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 编辑模型页面
 ///
@@ -252,28 +268,28 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                   children: [
                     // 模型 ID（只读）
                     _DialogLabel(l10n.modelEditModelIdLabel),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: TesseraSpace.s1),
                     Text(
                       modelId,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: TesseraTypography.bodyMd(
+                        color: theme.colorScheme.onSurface,
+                      ).copyWith(fontWeight: FontWeight.w600),
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: TesseraSpace.s5),
 
                     // 类型选择
                     _DialogLabel(l10n.modelEditModelTypeLabel),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: TesseraSpace.s2,
+                      runSpacing: TesseraSpace.s2,
                       children: ModelType.values.map((t) {
                         final isSel = t == selectedType;
                         return ChoiceChip(
                           label: Text(
                             l10n.modelTypeName(t),
-                            style: const TextStyle(fontSize: 12),
+                            style: TesseraTypography.bodySm(),
                           ),
                           selected: isSel,
                           onSelected: (_) {
@@ -297,18 +313,18 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
 
                     // 标签选择（仅 LLM 类型）
                     if (isLLM) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: TesseraSpace.s4),
                       _DialogLabel(l10n.modelEditModalTagsLabel),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: TesseraSpace.s2),
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: TesseraSpace.s2,
+                        runSpacing: TesseraSpace.s2,
                         children: ModelTag.values.map((tag) {
                           final isSel = selectedTags.contains(tag);
                           return FilterChip(
                             label: Text(
                               l10n.modelTagName(tag),
-                              style: const TextStyle(fontSize: 12),
+                              style: TesseraTypography.bodySm(),
                             ),
                             selected: isSel,
                             onSelected: (v) {
@@ -328,42 +344,44 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                           );
                         }).toList(),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: TesseraSpace.s2),
                       Text(
                         l10n.modelEditSelectedTags(
                           selectedTags
                               .map((t) => l10n.modelTagName(t))
                               .join(' + '),
                         ),
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        style: TesseraTypography.bodySm(
                           color: theme.colorScheme.outline,
                         ),
                       ),
                     ],
 
                     // 上下文窗口设置
-                    const SizedBox(height: 20),
+                    const SizedBox(height: TesseraSpace.s5),
                     _DialogLabel('上下文窗口 (Tokens)'),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     TextField(
                       controller: controllerCtxWindow,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         hintText: '默认 128K (128000)',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.sm,
+                          ),
                         ),
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                          horizontal: TesseraSpace.s3,
+                          vertical: TesseraSpace.s2 + TesseraSpace.s0,
                         ),
                       ),
                     ),
 
                     // 从 API 获取到信息的提示
                     if (fetchedInfo != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: TesseraSpace.s3),
                       Row(
                         children: [
                           Icon(
@@ -371,11 +389,11 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                             size: 14,
                             color: theme.colorScheme.outline,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: TesseraSpace.s1),
                           Expanded(
                             child: Text(
                               l10n.modelEditApiInfoFetched,
-                              style: theme.textTheme.bodySmall?.copyWith(
+                              style: TesseraTypography.bodySm(
                                 color: theme.colorScheme.outline,
                               ),
                             ),
@@ -433,45 +451,66 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
     final config = _config;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.modelEditAppBarTitle(config.displayName)),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // ===== 添加模型区域 =====
-          Text(
-            l10n.modelEditAddModel,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: l10n.modelEditAppBarTitle(config.displayName),
+              showBackButton: true,
             ),
-          ),
-          const SizedBox(height: 8),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TesseraSpace.s4,
+                      vertical: TesseraSpace.s4,
+                    ),
+                    children: [
+                      // ===== 添加模型区域 =====
+                      Text(
+                        l10n.modelEditAddModel,
+                        style: TesseraTypography.titleLg(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
 
-          // 自动补全输入框
-          if (_isLoadingModels && _allModels == null)
-            _buildLoadingField(theme)
-          else
-            _buildAutocompleteField(theme),
+                      // 自动补全输入框
+                      if (_isLoadingModels && _allModels == null)
+                        _buildLoadingField(theme)
+                      else
+                        _buildAutocompleteField(theme),
 
-          const SizedBox(height: 24),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // ===== 已添加模型列表 =====
-          Text(
-            l10n.modelEditAddedModels(config.models.length),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+                      // ===== 已添加模型列表 =====
+                      Text(
+                        l10n.modelEditAddedModels(config.models.length),
+                        style: TesseraTypography.titleLg(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+
+                      if (config.models.isEmpty)
+                        _buildEmptyModels(theme)
+                      else
+                        ...config.models.map(
+                          (model) => _buildModelCard(theme, model),
+                        ),
+
+                      const SizedBox(height: TesseraSpace.s4),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-
-          if (config.models.isEmpty)
-            _buildEmptyModels(theme)
-          else
-            ...config.models.map((model) => _buildModelCard(theme, model)),
-
-          const SizedBox(height: 16),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -483,10 +522,12 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
       enabled: false,
       decoration: InputDecoration(
         hintText: l10n.modelEditFetching,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(TesseraRadius.md),
+        ),
         isDense: true,
         suffixIcon: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(TesseraSpace.s3),
           child: SizedBox(
             width: 18,
             height: 18,
@@ -514,7 +555,9 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
           autocorrect: false,
           decoration: InputDecoration(
             hintText: l10n.modelEditSearchHint,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(TesseraRadius.md),
+            ),
             isDense: true,
             suffixIcon: IconButton(
               icon: Icon(Icons.add_circle, color: theme.colorScheme.primary),
@@ -528,12 +571,9 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
         // 内联建议列表
         if (suggestions.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Card(
-              margin: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
+            padding: const EdgeInsets.only(top: TesseraSpace.s1),
+            child: FlatPanel(
+              padding: EdgeInsets.zero,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 200),
                 child: ListView.builder(
@@ -545,21 +585,25 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                     return InkWell(
                       onTap: () => _onSuggestionTap(id),
                       borderRadius: index == suggestions.length - 1
-                          ? BorderRadius.vertical(bottom: Radius.circular(10))
+                          ? const BorderRadius.vertical(
+                              bottom: Radius.circular(TesseraRadius.lg),
+                            )
                           : null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                          horizontal: TesseraSpace.s3,
+                          vertical: TesseraSpace.s2 + TesseraSpace.s0,
                         ),
                         child: Row(
                           children: [
                             const Icon(Icons.smart_toy_outlined, size: 18),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: TesseraSpace.s2),
                             Expanded(
                               child: Text(
                                 id,
-                                style: theme.textTheme.bodyMedium,
+                                style: TesseraTypography.bodyMd(
+                                  color: theme.colorScheme.onSurface,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -589,7 +633,7 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
   Widget _buildEmptyModels(ThemeData theme) {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s6),
       child: Column(
         children: [
           Icon(
@@ -597,17 +641,17 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
             size: 40,
             color: theme.colorScheme.outline,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Text(
             l10n.modelEditNoModels,
-            style: theme.textTheme.bodyMedium?.copyWith(
+            style: TesseraTypography.bodyMd(
               color: theme.colorScheme.outline,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: TesseraSpace.s1),
           Text(
             l10n.modelEditAddPrompt,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.outline,
             ),
           ),
@@ -620,16 +664,18 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
   Widget _buildModelCard(ThemeData theme, ModelInfo model) {
     final l10n = AppLocalizations.of(context)!;
     final isSd = _config.format == 'sd_api';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s3,
+          vertical: TesseraSpace.s2 + TesseraSpace.s0,
+        ),
         child: Row(
           children: [
             // 模型类型图标
             _buildModelTypeIcon(theme, model.type),
-            const SizedBox(width: 10),
+            const SizedBox(width: TesseraSpace.s3 - 2),
             // 模型 ID + 类型/标签描述
             Expanded(
               child: Column(
@@ -637,22 +683,22 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                 children: [
                   Text(
                     model.id,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TesseraTypography.bodyMd(
+                      color: theme.colorScheme.onSurface,
+                    ).copyWith(fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: TesseraSpace.s0 + 2),
                   Text(
                     _modelMetaLabel(model),
-                    style: theme.textTheme.bodySmall?.copyWith(
+                    style: TesseraTypography.bodySm(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   if (isSd && model.generationParams != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: TesseraSpace.s1),
                     Text(
                       _genParamsSummary(model.generationParams!),
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: TesseraTypography.bodySm(
                         color: theme.colorScheme.outline,
                       ),
                     ),
@@ -753,22 +799,26 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                   children: [
                     Text(
                       l10n.modelEditGenerationParamsSubtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: TesseraTypography.bodySm(
                         color: theme.colorScheme.outline,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TesseraSpace.s4),
                     _DialogLabel(l10n.modelEditGenParamCheckpoint),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: TesseraSpace.s1),
                     TextField(
                       controller: checkpointCtrl,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        border: OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
                         hintText: 'e.g. waiIllustriousSDXL_v170',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TesseraSpace.s3),
                     Row(
                       children: [
                         Expanded(
@@ -776,29 +826,37 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _DialogLabel(l10n.modelEditGenParamSampler),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: TesseraSpace.s1),
                               TextField(
                                 controller: samplerCtrl,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   isDense: true,
-                                  border: OutlineInputBorder(),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      TesseraRadius.md,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: TesseraSpace.s3),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _DialogLabel(l10n.modelEditGenParamScheduler),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: TesseraSpace.s1),
                               TextField(
                                 controller: schedulerCtrl,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   isDense: true,
-                                  border: OutlineInputBorder(),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      TesseraRadius.md,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -806,7 +864,7 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TesseraSpace.s3),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(l10n.modelEditGenParamEnableHr),
@@ -821,33 +879,42 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _DialogLabel(l10n.modelEditGenParamHrScale),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: TesseraSpace.s1),
                                 TextField(
                                   controller: hrScaleCtrl,
-                                  keyboardType: const TextInputType.numberWithOptions(
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     isDense: true,
-                                    border: OutlineInputBorder(),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        TesseraRadius.md,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: TesseraSpace.s3),
                           Expanded(
                             flex: 2,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _DialogLabel(l10n.modelEditGenParamHrUpscaler),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: TesseraSpace.s1),
                                 TextField(
                                   controller: hrUpscalerCtrl,
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     isDense: true,
-                                    border: OutlineInputBorder(),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        TesseraRadius.md,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -855,21 +922,25 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: TesseraSpace.s3),
                       _DialogLabel(l10n.modelEditGenParamDenoisingStrength),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: TesseraSpace.s1),
                       TextField(
                         controller: denoisingStrengthCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              TesseraRadius.md,
+                            ),
+                          ),
                           hintText: '0.0 – 1.0 (default 0.5)',
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: TesseraSpace.s3),
                     ],
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -946,7 +1017,7 @@ class _ModelEditPageState extends ConsumerState<ModelEditPage> {
       height: 36,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(TesseraRadius.sm),
       ),
       child: Icon(icon, size: 20, color: color),
     );
@@ -971,11 +1042,12 @@ class _DialogLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Text(
       text,
-      style: Theme.of(
-        context,
-      ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+      style: TesseraTypography.titleSm(color: scheme.onSurface).copyWith(
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }

@@ -1,3 +1,10 @@
+// =============================================================================
+// SettingsPage · Tessera v1
+//
+// 设置页面 — 管理 LLM 提供商配置 / 模型 / 提示词 / 网络 / 工作空间等。
+// 设计稿：docs/zh/design-system.md §5.3
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
@@ -8,6 +15,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/llm_provider_config.dart';
 import '../../models/model_info.dart';
 import '../../providers/providers.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
 import 'model_edit_page.dart';
 import 'model_selection_page.dart';
 
@@ -32,327 +43,378 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // --- 语言设置 ---
-          _SectionHeader(l10n.settingsSectionLanguage),
-          const SizedBox(height: 8),
-          _buildLocaleSelector(theme, state, l10n),
-          const Divider(height: 24),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(title: l10n.settingsTitle, showBackButton: true),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TesseraSpace.s4,
+                      vertical: TesseraSpace.s4,
+                    ),
+                    children: [
+                      // --- 语言设置 ---
+                      _SectionHeader(l10n.settingsSectionLanguage),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildLocaleSelector(theme, state, l10n),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // --- 用户档案 ---
-          _SectionHeader(l10n.settingsSectionUser),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(
-              Icons.person_outline,
-              color: theme.colorScheme.primary,
-            ),
-            title: Text(l10n.settingsUserProfile),
-            subtitle: Text(
-              state.userDisplayName.isNotEmpty
-                  ? state.userDisplayName
-                  : l10n.settingsUserProfileSubtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).pushNamed('/profile');
-            },
-          ),
-          const Divider(height: 24),
+                      // --- 用户档案 ---
+                      _SectionHeader(l10n.settingsSectionUser),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.person_outline,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.settingsUserProfile),
+                        subtitle: Text(
+                          state.userDisplayName.isNotEmpty
+                              ? state.userDisplayName
+                              : l10n.settingsUserProfileSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).pushNamed('/profile');
+                        },
+                      ),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // --- 提供商配置列表 ---
-          _SectionHeader(l10n.settingsSectionLlmProviders),
-          const SizedBox(height: 8),
+                      // --- 提供商配置列表 ---
+                      _SectionHeader(l10n.settingsSectionLlmProviders),
+                      const SizedBox(height: TesseraSpace.s2),
 
-          if (state.providerConfigs.isEmpty)
-            _buildEmptyHint(theme, l10n)
-          else
-            ...state.providerConfigs.map(
-              (config) => _buildProviderCard(theme, config),
-            ),
+                      if (state.providerConfigs.isEmpty)
+                        _buildEmptyHint(theme, l10n)
+                      else
+                        ...state.providerConfigs.map(
+                          (config) => _buildProviderCard(theme, config),
+                        ),
 
-          const SizedBox(height: 12),
+                      const SizedBox(height: TesseraSpace.s3),
 
-          // 添加提供商按钮
-          OutlinedButton.icon(
-            onPressed: () => _showAddProviderDialog(context),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(l10n.settingsAddProvider),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
+                      // 添加提供商按钮
+                      OutlinedButton.icon(
+                        onPressed: () => _showAddProviderDialog(context),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(l10n.settingsAddProvider),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: TesseraSpace.s3,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              TesseraRadius.md,
+                            ),
+                          ),
+                        ),
+                      ),
 
-          const Divider(height: 24),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // 模型选择入口
-          _SectionHeader(l10n.settingsSectionModelSelection),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(Icons.tune, color: theme.colorScheme.primary),
-            title: Text(l10n.settingsModelAssignment),
-            subtitle: Text(l10n.settingsModelAssignmentSubtitle),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ModelSelectionPage()),
-              );
-            },
-          ),
+                      // 模型选择入口
+                      _SectionHeader(l10n.settingsSectionModelSelection),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.tune,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.settingsModelAssignment),
+                        subtitle: Text(l10n.settingsModelAssignmentSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ModelSelectionPage(),
+                            ),
+                          );
+                        },
+                      ),
 
-          const Divider(height: 40),
+                      const SizedBox(height: TesseraSpace.s8),
 
-          // 请求设置
-          _SectionHeader(l10n.settingsSectionRequest),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            title: Text(l10n.settingsStreamEnabled),
-            subtitle: Text(l10n.settingsStreamEnabledSubtitle),
-            value: state.streamEnabled,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setStreamEnabled(v),
-          ),
-          const Divider(height: 8),
-          SwitchListTile(
-            title: Text(l10n.settingsDeepThinking),
-            subtitle: Text(l10n.settingsDeepThinkingSubtitle),
-            value: state.deepThinkingEnabled,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setDeepThinkingEnabled(v),
-          ),
+                      // 请求设置
+                      _SectionHeader(l10n.settingsSectionRequest),
+                      const SizedBox(height: TesseraSpace.s2),
+                      SwitchListTile(
+                        title: Text(l10n.settingsStreamEnabled),
+                        subtitle: Text(l10n.settingsStreamEnabledSubtitle),
+                        value: state.streamEnabled,
+                        onChanged: (v) =>
+                            ref.read(settingsProvider.notifier).setStreamEnabled(v),
+                        secondary: Icon(
+                          Icons.stream_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.settingsDeepThinking),
+                        subtitle: Text(l10n.settingsDeepThinkingSubtitle),
+                        value: state.deepThinkingEnabled,
+                        onChanged: (v) =>
+                            ref.read(settingsProvider.notifier).setDeepThinkingEnabled(v),
+                        secondary: Icon(
+                          Icons.psychology_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
 
-          const Divider(height: 32),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // 语音设置
-          _SectionHeader(l10n.settingsSectionSpeech),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            title: Text(l10n.settingsTtsEnabled),
-            subtitle: Text(l10n.settingsTtsEnabledSubtitle),
-            value: state.ttsEnabled,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setTtsEnabled(v),
-          ),
-          SwitchListTile(
-            title: Text(l10n.settingsSttEnabled),
-            subtitle: Text(l10n.settingsSttEnabledSubtitle),
-            value: state.sttEnabled,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setSttEnabled(v),
-          ),
+                      // 语音设置
+                      _SectionHeader(l10n.settingsSectionSpeech),
+                      const SizedBox(height: TesseraSpace.s2),
+                      SwitchListTile(
+                        title: Text(l10n.settingsTtsEnabled),
+                        subtitle: Text(l10n.settingsTtsEnabledSubtitle),
+                        value: state.ttsEnabled,
+                        onChanged: (v) =>
+                            ref.read(settingsProvider.notifier).setTtsEnabled(v),
+                        secondary: Icon(
+                          Icons.volume_up_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.settingsSttEnabled),
+                        subtitle: Text(l10n.settingsSttEnabledSubtitle),
+                        value: state.sttEnabled,
+                        onChanged: (v) =>
+                            ref.read(settingsProvider.notifier).setSttEnabled(v),
+                        secondary: Icon(
+                          Icons.keyboard_voice_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
 
-          const Divider(height: 32),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // 提示词设置
-          _SectionHeader(l10n.settingsSectionPrompt),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            title: Text(l10n.settingsLightweightMode),
-            subtitle: Text(l10n.settingsLightweightModeSubtitle),
-            value: state.lightweightSystemPrompt,
-            onChanged: (v) => ref
-                .read(settingsProvider.notifier)
-                .setLightweightSystemPrompt(v),
-            secondary: Icon(
-              Icons.flash_on_outlined,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            title: Text(l10n.settingsFableMode),
-            subtitle: Text(l10n.settingsFableModeSubtitle),
-            value: state.fableMode,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setFableMode(v),
-            secondary: Icon(
-              Icons.auto_stories_outlined,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildCustomPromptTile(theme, state),
+                      // 提示词设置
+                      _SectionHeader(l10n.settingsSectionPrompt),
+                      const SizedBox(height: TesseraSpace.s2),
+                      SwitchListTile(
+                        title: Text(l10n.settingsLightweightMode),
+                        subtitle: Text(l10n.settingsLightweightModeSubtitle),
+                        value: state.lightweightSystemPrompt,
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setLightweightSystemPrompt(v),
+                        secondary: Icon(
+                          Icons.flash_on_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      SwitchListTile(
+                        title: Text(l10n.settingsFableMode),
+                        subtitle: Text(l10n.settingsFableModeSubtitle),
+                        value: state.fableMode,
+                        onChanged: (v) =>
+                            ref.read(settingsProvider.notifier).setFableMode(v),
+                        secondary: Icon(
+                          Icons.auto_stories_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildCustomPromptTile(theme, state),
 
-          const Divider(height: 24),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // 网络
-          _SectionHeader(l10n.settingsSectionNetwork),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(
-              Icons.public_outlined,
-              color: theme.colorScheme.primary,
-            ),
-            title: Text(l10n.settingsSectionNetwork),
-            subtitle: Text(l10n.settingsWebToolsSubtitle),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).pushNamed('/web-settings');
-            },
-          ),
+                      // 网络
+                      _SectionHeader(l10n.settingsSectionNetwork),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.public_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.settingsSectionNetwork),
+                        subtitle: Text(l10n.settingsWebToolsSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).pushNamed('/web-settings');
+                        },
+                      ),
 
-          const Divider(height: 24),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          // 工作空间
-          _SectionHeader(l10n.settingsSectionWorkspace),
-          const SizedBox(height: 8),
-          Consumer(
-            builder: (ctx, wsRef, _) {
-              final wsState = wsRef.watch(workspaceProvider);
-              final activeName = wsState.active?.name;
-              return ListTile(
-                leading: Icon(
-                  Icons.folder_outlined,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(l10n.settingsWorkspaceManage),
-                subtitle: Text(
-                  activeName ?? l10n.workspaceNoneActive,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                      // 工作空间
+                      _SectionHeader(l10n.settingsSectionWorkspace),
+                      const SizedBox(height: TesseraSpace.s2),
+                      Consumer(
+                        builder: (ctx, wsRef, _) {
+                          final wsState = wsRef.watch(workspaceProvider);
+                          final activeName = wsState.active?.name;
+                          return ListTile(
+                            leading: Icon(
+                              Icons.folder_outlined,
+                              color: theme.colorScheme.primary,
+                            ),
+                            title: Text(l10n.settingsWorkspaceManage),
+                            subtitle: Text(
+                              activeName ?? l10n.workspaceNoneActive,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                TesseraRadius.md,
+                              ),
+                            ),
+                            tileColor: theme.colorScheme.surfaceContainer,
+                            onTap: () {
+                              Navigator.of(context).pushNamed('/workspace');
+                            },
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      // 额外功能（原"插件管理"）— 现在涵盖插件 + MCP 两类扩展
+                      _SectionHeader(l10n.extraFeaturesTitle),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.extension_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.pluginAppBarTitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).pushNamed('/plugins');
+                        },
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.dns_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.mcpAppBarTitle),
+                        subtitle: Text(l10n.mcpShortcut),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).pushNamed('/mcp');
+                        },
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      // --- 使用统计 ---
+                      _SectionHeader(l10n.statsAppBarTitle),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.bar_chart_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.statsShortcut),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          Navigator.of(context).pushNamed('/stats');
+                        },
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+                      _SectionHeader(l10n.settingsSectionAbout),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ListTile(
+                        leading: Icon(
+                          Icons.info_outline,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: const Text('Tessera'),
+                        subtitle: const Text('v1.0.0'),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () => _showAboutDialog(context),
+                      ),
+                      const SizedBox(height: TesseraSpace.s3),
+                      ListTile(
+                        leading: Icon(
+                          Icons.open_in_new,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: const Text('GitHub'),
+                        subtitle: const Text('Check out the source code'),
+                        trailing: const Icon(Icons.chevron_right),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                        tileColor: theme.colorScheme.surfaceContainer,
+                        onTap: () {
+                          final url = Uri.parse('https://github.com/NaivG/tessera');
+                          launchUrl(url, mode: LaunchMode.externalApplication);
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                onTap: () {
-                  Navigator.of(context).pushNamed('/workspace');
-                },
-              );
-            },
-          ),
-
-          const Divider(height: 24),
-
-          // 额外功能（原"插件管理"）— 现在涵盖插件 + MCP 两类扩展
-          _SectionHeader(l10n.extraFeaturesTitle),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(
-              Icons.extension_outlined,
-              color: theme.colorScheme.primary,
+              ),
             ),
-            title: Text(l10n.pluginAppBarTitle),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).pushNamed('/plugins');
-            },
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(Icons.dns_outlined, color: theme.colorScheme.primary),
-            title: Text(l10n.mcpAppBarTitle),
-            subtitle: Text(l10n.mcpShortcut),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).pushNamed('/mcp');
-            },
-          ),
-
-          const Divider(height: 24),
-
-          // --- 使用统计 ---
-          _SectionHeader(l10n.statsAppBarTitle),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(
-              Icons.bar_chart_outlined,
-              color: theme.colorScheme.primary,
-            ),
-            title: Text(l10n.statsShortcut),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              Navigator.of(context).pushNamed('/stats');
-            },
-          ),
-
-          const Divider(height: 24),
-          _SectionHeader(l10n.settingsSectionAbout),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: Icon(Icons.info_outline, color: theme.colorScheme.primary),
-            title: const Text('Tessera'),
-            subtitle: const Text('v1.0.0'),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () => _showAboutDialog(context),
-          ),
-          const SizedBox(height: 12),
-          ListTile(
-            leading: Icon(Icons.open_in_new, color: theme.colorScheme.primary),
-            title: const Text('GitHub'),
-            subtitle: const Text('Check out the source code'),
-            trailing: const Icon(Icons.chevron_right),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            onTap: () {
-              final url = Uri.parse('https://github.com/NaivG/tessera');
-              launchUrl(url, mode: LaunchMode.externalApplication);
-            },
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -388,10 +450,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       trailing: const Icon(Icons.chevron_right),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-        alpha: 0.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TesseraRadius.md),
       ),
+      tileColor: theme.colorScheme.surfaceContainer,
       onTap: () =>
           _showLocaleDialog(theme, l10n, enL10n, zhL10n, currentLocale),
     );
@@ -469,14 +531,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final providerId = config.id;
     final needsApiKey = LlmProviderConfig.formatNeedsApiKey(config.format);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s3),
+      child: FlatPanel(
+        padding: const EdgeInsets.all(TesseraSpace.s3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -484,17 +542,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Row(
               children: [
                 _buildFormatChip(theme, config.format),
-                const SizedBox(width: 8),
+                const SizedBox(width: TesseraSpace.s2),
                 Expanded(
                   child: Text(
                     config.displayName,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                    style: TesseraTypography.titleSm(
+                      color: theme.colorScheme.onSurface,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: TesseraSpace.s1),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 20),
                   itemBuilder: (_) => [
@@ -506,7 +564,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       value: 'delete',
                       child: Text(
                         l10n.commonDelete,
-                        style: const TextStyle(color: Colors.red),
+                        style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ),
                   ],
@@ -524,7 +582,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
 
             // 配置行
             if (config.baseUrl.isNotEmpty)
@@ -540,20 +598,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
             // 模型列表
             if (config.models.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: TesseraSpace.s2),
               Text(
                 l10n.settingsModelCount(config.models.length),
-                style: theme.textTheme.labelMedium,
+                style: TesseraTypography.bodyMd(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: TesseraSpace.s1),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: TesseraSpace.s2,
+                runSpacing: TesseraSpace.s2,
                 children: config.models.map((modelInfo) {
                   return InputChip(
                     label: Text(
                       _modelChipLabel(modelInfo),
-                      style: const TextStyle(fontSize: 12),
+                      style: TesseraTypography.bodySm(),
                     ),
                     onDeleted: () => ref
                         .read(settingsProvider.notifier)
@@ -564,7 +624,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
 
-            const SizedBox(height: 4),
+            const SizedBox(height: TesseraSpace.s1),
             // 编辑模型按钮
             TextButton.icon(
               onPressed: () {
@@ -576,9 +636,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 );
               },
               icon: const Icon(Icons.edit, size: 16),
-              label: Text(
-                l10n.settingsEditModel,
-                style: const TextStyle(fontSize: 13),
+              label: Text(l10n.settingsEditModel),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TesseraSpace.s2,
+                  vertical: TesseraSpace.s1,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
           ],
@@ -611,24 +676,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s2,
+        vertical: TesseraSpace.s1,
+      ),
       decoration: BoxDecoration(
-        color: (color ?? theme.colorScheme.secondaryContainer).withValues(
-          alpha: 0.3,
-        ),
-        borderRadius: BorderRadius.circular(6),
+        color: (color ?? theme.colorScheme.primary).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(TesseraRadius.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
+          Icon(icon, size: 14, color: color ?? theme.colorScheme.primary),
+          const SizedBox(width: TesseraSpace.s1),
           Text(
             LlmProviderConfig.formatDisplayName(format),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TesseraTypography.bodySm(
+              color: color ?? theme.colorScheme.primary,
+            ).copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -637,10 +702,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Widget _buildInfoRow(ThemeData theme, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s1),
       child: Text(
         '$label: $value',
-        style: theme.textTheme.bodySmall?.copyWith(
+        style: TesseraTypography.bodySm(
           color: theme.colorScheme.onSurfaceVariant,
         ),
         maxLines: 1,
@@ -651,21 +716,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Widget _buildEmptyHint(ThemeData theme, AppLocalizations l10n) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s6),
       child: Column(
         children: [
           Icon(Icons.cloud_off, size: 40, color: theme.colorScheme.outline),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Text(
             l10n.settingsEmptyProviders,
-            style: theme.textTheme.bodyMedium?.copyWith(
+            style: TesseraTypography.bodyMd(
               color: theme.colorScheme.outline,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: TesseraSpace.s1),
           Text(
             l10n.settingsEmptyProvidersSub,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.outline,
             ),
           ),
@@ -702,9 +767,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   children: [
                     // 格式选择
                     _DialogLabel(l10n.settingsProviderFormat),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     Wrap(
-                      spacing: 8,
+                      spacing: TesseraSpace.s2,
                       children:
                           [
                             'openai',
@@ -736,30 +801,34 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           }).toList(),
                     ),
                     if (selectedFormat == 'sd_api') ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: TesseraSpace.s2),
                       Text(
                         l10n.settingsProviderSdApiHttpWarning,
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        style: TesseraTypography.bodySm(
                           color: theme.colorScheme.outline,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TesseraSpace.s4),
                     // 名称
                     _DialogLabel(l10n.settingsProviderNameLabel),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     TextField(
                       controller: nameCtrl,
                       decoration: InputDecoration(
                         hintText: l10n.settingsProviderNameHint,
                         isDense: true,
-                        border: OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TesseraSpace.s4),
                     // Base URL
                     _DialogLabel(l10n.settingsBaseUrl),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     TextField(
                       controller: baseUrlCtrl,
                       decoration: InputDecoration(
@@ -767,17 +836,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           selectedFormat,
                         ),
                         isDense: true,
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TesseraSpace.s4),
                     // API Key
                     _DialogLabel(
                       needsApiKey
                           ? l10n.settingsApiKey
                           : l10n.settingsApiKeyOptional,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: TesseraSpace.s2),
                     TextField(
                       controller: apiKeyCtrl,
                       obscureText: true,
@@ -787,7 +860,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             ? l10n.settingsApiKeyHint
                             : l10n.settingsApiKeyNotNeeded,
                         isDense: true,
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -851,18 +928,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _DialogLabel(l10n.settingsProviderNameLabel),
-                const SizedBox(height: 6),
+                const SizedBox(height: TesseraSpace.s2),
                 TextField(
                   controller: nameCtrl,
                   decoration: InputDecoration(
                     hintText: l10n.settingsProviderNameHint,
                     isDense: true,
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: TesseraSpace.s4),
                 _DialogLabel(l10n.settingsBaseUrl),
-                const SizedBox(height: 6),
+                const SizedBox(height: TesseraSpace.s2),
                 TextField(
                   controller: baseUrlCtrl,
                   decoration: InputDecoration(
@@ -870,16 +949,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       config.format,
                     ),
                     isDense: true,
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: TesseraSpace.s4),
                 _DialogLabel(
                   needsApiKey
                       ? l10n.settingsApiKey
                       : l10n.settingsApiKeyOptional,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: TesseraSpace.s2),
                 TextField(
                   controller: apiKeyCtrl,
                   obscureText: true,
@@ -887,7 +968,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   decoration: InputDecoration(
                     hintText: l10n.settingsApiKeyEditHint,
                     isDense: true,
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
               ],
@@ -982,10 +1065,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       trailing: const Icon(Icons.chevron_right),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      tileColor: theme.colorScheme.surfaceContainerHighest.withValues(
-        alpha: 0.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TesseraRadius.md),
       ),
+      tileColor: theme.colorScheme.surfaceContainer,
       onTap: () => _showEditCustomPromptDialog(context),
     );
   }
@@ -1006,21 +1089,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _DialogLabel(l10n.systemPrompt),
-                const SizedBox(height: 6),
+                const SizedBox(height: TesseraSpace.s2),
                 Text(
                   l10n.customPromptHint,
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  style: TesseraTypography.bodySm(
                     color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: TesseraSpace.s3),
                 TextField(
                   controller: textCtrl,
                   maxLines: 8,
                   minLines: 3,
                   decoration: InputDecoration(
                     hintText: l10n.customPromptHintTemplate,
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
               ],
@@ -1057,10 +1142,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       applicationVersion: '1.0.0',
       applicationLegalese: '\u00a9 2026 NaivG',
       children: [
-        const SizedBox(height: 8),
+        const SizedBox(height: TesseraSpace.s2),
         Text(
           l10n.chatWelcomeSubtitle,
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: TesseraTypography.bodyMd(
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         ),
       ],
     );
@@ -1076,16 +1163,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
       child: Text(
-        label,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
+            label,
+            style: TesseraTypography.titleLg(color: scheme.onSurface),
       ),
     );
   }
@@ -1098,10 +1181,12 @@ class _DialogLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Text(
       label,
-      style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+      style: TesseraTypography.titleSm(color: scheme.onSurface).copyWith(
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }

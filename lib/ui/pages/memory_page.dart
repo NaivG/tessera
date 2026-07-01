@@ -1,3 +1,10 @@
+// =============================================================================
+// MemoryPage · Tessera v1
+//
+// 记忆页面 — 展示记忆系统中的所有记忆条目。
+// 设计稿：docs/zh/design-system.md §4 (memory 行)
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +13,10 @@ import 'package:tessera/l10n/app_localizations.dart';
 import '../../models/memory_entry.dart';
 import '../../models/memory_type.dart';
 import '../../providers/memory_provider.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 记忆页面 — 展示记忆系统中的所有记忆条目
 class MemoryPage extends ConsumerStatefulWidget {
@@ -52,14 +63,27 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.memoryAppBarTitle),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: AppLocalizations.of(context)!.memoryAppBarTitle,
+              showBackButton: true,
+            ),
+            Expanded(
+              child: _loading
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        color: colorScheme.primary,
+                      ),
+                    )
+                  : _entries.isEmpty
+                      ? _buildEmptyState(theme)
+                      : _buildMemoryList(theme, colorScheme),
+            ),
+          ],
+        ),
       ),
-      body: _loading
-          ? Center(child: CircularProgressIndicator(color: colorScheme.primary))
-          : _entries.isEmpty
-          ? _buildEmptyState(theme)
-          : _buildMemoryList(theme, colorScheme),
     );
   }
 
@@ -73,17 +97,17 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
             size: 64,
             color: theme.colorScheme.outline,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: TesseraSpace.s4),
           Text(
             AppLocalizations.of(context)!.memoryEmpty,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: TesseraTypography.titleSm(
               color: theme.colorScheme.outline,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Text(
             AppLocalizations.of(context)!.memoryEmptySubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.outline,
             ),
           ),
@@ -93,13 +117,20 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
   }
 
   Widget _buildMemoryList(ThemeData theme, ColorScheme colorScheme) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: _entries.length,
-      itemBuilder: (context, index) {
-        final entry = _entries[index];
-        return _MemoryCard(entry: entry);
-      },
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: TesseraContainer.formMaxWidth,
+        ),
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
+          itemCount: _entries.length,
+          itemBuilder: (context, index) {
+            final entry = _entries[index];
+            return _MemoryCard(entry: entry);
+          },
+        ),
+      ),
     );
   }
 }
@@ -119,63 +150,57 @@ class _MemoryCard extends StatelessWidget {
     final typeColor = _typeColor(entry.type, colorScheme);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Card(
-        elevation: 0,
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: typeColor.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      typeLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: typeColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s3,
+        vertical: TesseraSpace.s1,
+      ),
+      child: FlatPanel(
+        padding: const EdgeInsets.all(TesseraSpace.s4 - 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TesseraSpace.s2,
+                    vertical: TesseraSpace.s0 + 3,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _ImportanceBar(
-                      value: entry.importance,
+                  decoration: BoxDecoration(
+                    color: typeColor.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(TesseraRadius.sm - 2),
+                  ),
+                  child: Text(
+                    typeLabel,
+                    style: TesseraTypography.bodySm(
                       color: typeColor,
-                    ),
+                    ).copyWith(fontWeight: FontWeight.w600),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                entry.content,
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _formatTime(entry.updatedAt, context),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colorScheme.outline.withValues(alpha: 0.6),
                 ),
+                const SizedBox(width: TesseraSpace.s2),
+                Expanded(
+                  child: _ImportanceBar(
+                    value: entry.importance,
+                    color: typeColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: TesseraSpace.s3 - 2),
+            Text(
+              entry.content,
+              style: TesseraTypography.bodyMd(
+                color: colorScheme.onSurface,
+              ).copyWith(height: 1.5),
+            ),
+            const SizedBox(height: TesseraSpace.s2),
+            Text(
+              _formatTime(entry.updatedAt, context),
+              style: TesseraTypography.bodySm(
+                color: colorScheme.outline.withValues(alpha: 0.6),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -225,7 +250,7 @@ class _ImportanceBar extends StatelessWidget {
     return Container(
       height: 4,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(TesseraRadius.sm / 2),
         color: color.withValues(alpha: 0.12),
       ),
       child: FractionallySizedBox(
@@ -233,7 +258,7 @@ class _ImportanceBar extends StatelessWidget {
         widthFactor: value.clamp(0.0, 1.0),
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(TesseraRadius.sm / 2),
             color: color.withValues(alpha: 0.55),
           ),
         ),

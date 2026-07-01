@@ -15,6 +15,7 @@ import 'ui/pages/plugin_page.dart';
 import 'ui/pages/stats_page.dart';
 import 'ui/pages/web_settings_page.dart';
 import 'ui/pages/workspace_page.dart';
+import 'ui/theme/app_theme.dart';
 import 'ui/widgets/workspace_approval_listener.dart';
 
 // -----------------------------------------------------------------------------
@@ -135,34 +136,8 @@ class _TesseraAppState extends ConsumerState<TesseraApp> {
       supportedLocales: const [Locale('zh'), Locale('en')],
       navigatorKey: globalNavigatorKey,
       themeMode: _parseThemeMode(settings.themeMode),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        fontFamily: 'Noto Sans SC',
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: ZoomPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-        fontFamily: 'Noto Sans SC',
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: ZoomPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
-        ),
-      ),
+      theme: TesseraAppTheme.light(),
+      darkTheme: TesseraAppTheme.dark(),
       home: const WorkspaceApprovalListener(child: MainPage()),
       onGenerateRoute: (settings) {
         if (settings.name == ErrorPage.routeName) {

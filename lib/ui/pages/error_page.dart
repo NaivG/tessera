@@ -1,3 +1,11 @@
+// =============================================================================
+// ErrorPage · Tessera v1
+//
+// 全局错误页面 — runZonedGuarded / FlutterError.onError 捕获异常后路由至此。
+// 清空导航栈后显示该页面，防止用户回到已损坏的页面树。
+// 设计稿：docs/zh/design-system.md §4 (error 行)
+// =============================================================================
+
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -5,6 +13,11 @@ import 'package:flutter/services.dart';
 import 'package:restart_app/restart_app.dart';
 
 import 'package:tessera/l10n/app_localizations.dart';
+
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/subtle_action.dart';
 
 /// 全局错误页面 — runZonedGuarded / FlutterError.onError 捕获异常后路由至此。
 ///
@@ -44,49 +57,52 @@ class ErrorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
     final loc = AppLocalizations.of(context)!;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF1A1A2E)
-          : const Color(0xFFF5F5F5),
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TesseraSpace.s4,
+            vertical: TesseraSpace.s4,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
+              const SizedBox(height: TesseraSpace.s4),
               Icon(
                 Icons.error_outline,
                 size: 64,
-                color: theme.colorScheme.error,
+                color: scheme.error,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TesseraSpace.s4),
               Text(
                 loc.errorTitle,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+                style: TesseraTypography.displaySm(
+                  color: scheme.onSurface,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: TesseraSpace.s2),
               Text(
                 loc.errorSubtitle,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                style: TesseraTypography.bodyMd(
+                  color: scheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: TesseraSpace.s6),
               // 错误类型
               _SectionCard(
                 title: loc.errorType,
-                child: Text('${error.runtimeType}', style: _monoStyle(context)),
+                child: Text(
+                  '${error.runtimeType}',
+                  style: _monoStyle(context),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TesseraSpace.s3),
               // 错误信息
               _SectionCard(
                 title: loc.errorMessage,
@@ -95,7 +111,7 @@ class ErrorPage extends StatelessWidget {
                   style: _monoStyle(context),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TesseraSpace.s3),
               // 堆栈跟踪
               Expanded(
                 child: _SectionCard(
@@ -109,7 +125,7 @@ class ErrorPage extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TesseraSpace.s4),
               // 操作按钮
               Row(
                 children: [
@@ -118,19 +134,31 @@ class ErrorPage extends StatelessWidget {
                       onPressed: () => _copyToClipboard(context),
                       icon: const Icon(Icons.copy, size: 18),
                       label: Text(loc.errorCopyInfo),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: TesseraSpace.s3,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TesseraRadius.md,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: TesseraSpace.s3),
                   Expanded(
-                    child: FilledButton.icon(
+                    child: SubtleAction(
+                      label: loc.errorRestart,
+                      icon: Icons.refresh,
+                      kind: SubtleActionKind.primary,
                       onPressed: () => _restartApp(context),
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: Text(loc.errorRestart),
+                      expanded: true,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TesseraSpace.s4),
             ],
           ),
         ),
@@ -195,10 +223,10 @@ class ErrorPage extends StatelessWidget {
   }
 
   TextStyle _monoStyle(BuildContext context) {
-    return TextStyle(
+    final scheme = Theme.of(context).colorScheme;
+    return TesseraTypography.codeMd(color: scheme.onSurface).copyWith(
       fontFamily: 'monospace',
       fontSize: 12,
-      color: Theme.of(context).colorScheme.onSurface,
     );
   }
 }
@@ -221,32 +249,22 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: theme.colorScheme.outline.withValues(alpha: 0.15),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: expandChild ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            expandChild ? Expanded(child: child) : child,
-          ],
-        ),
+    final scheme = theme.colorScheme;
+    return FlatPanel(
+      padding: const EdgeInsets.all(TesseraSpace.s3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: expandChild ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: TesseraTypography.bodyMd(
+              color: scheme.onSurface,
+            ).copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: TesseraSpace.s2),
+          expandChild ? Expanded(child: child) : child,
+        ],
       ),
     );
   }

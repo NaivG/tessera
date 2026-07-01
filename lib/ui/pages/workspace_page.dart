@@ -1,3 +1,12 @@
+// =============================================================================
+// WorkspacePage · Tessera v1
+//
+// 工作空间管理页面：
+//   - 顶部：当前激活工作空间的文件浏览（含搜索）
+//   - 下方：所有已注册工作空间卡片（可设为激活 / 重命名 / 删除）
+// 设计稿：docs/zh/design-system.md §4 (workspace 行)
+// =============================================================================
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +16,10 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../models/workspace.dart';
 import '../../providers/providers.dart';
 import '../../services/workspace_service.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/hairline_divider.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 工作空间管理页面
 ///
@@ -86,14 +99,18 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           children: [
             Text(
               l10n.workspacePathLabel(picked),
-              style: Theme.of(ctx).textTheme.bodySmall,
+              style: TesseraTypography.bodySm(
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TesseraSpace.s3),
             TextField(
               controller: nameCtrl,
               decoration: InputDecoration(
                 labelText: l10n.workspaceNameHint,
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(TesseraRadius.md),
+                ),
               ),
               autofocus: true,
             ),
@@ -159,7 +176,9 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           autofocus: true,
           decoration: InputDecoration(
             labelText: l10n.workspaceNameHint,
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(TesseraRadius.md),
+            ),
           ),
         ),
         actions: [
@@ -309,23 +328,26 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.workspaceAppBarTitle),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: l10n.workspaceAddTitle,
-            onPressed: _addWorkspace,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 激活工作空间的文件浏览
-          if (active != null) _buildActiveSection(theme, l10n, active),
-          const Divider(height: 1),
-          Expanded(child: _buildWorkspaceList(theme, l10n, wsState)),
-        ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: l10n.workspaceAppBarTitle,
+              showBackButton: true,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.create_new_folder_outlined),
+                  tooltip: l10n.workspaceAddTitle,
+                  onPressed: _addWorkspace,
+                ),
+              ],
+            ),
+            // 激活工作空间的文件浏览
+            if (active != null) _buildActiveSection(theme, l10n, active),
+            const HairlineDivider(),
+            Expanded(child: _buildWorkspaceList(theme, l10n, wsState)),
+          ],
+        ),
       ),
     );
   }
@@ -336,8 +358,8 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     Workspace active,
   ) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+      padding: const EdgeInsets.all(TesseraSpace.s3),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -348,25 +370,28 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 size: 18,
                 color: theme.colorScheme.primary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: TesseraSpace.s2),
               Expanded(
                 child: Text(
                   active.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TesseraTypography.titleSm(
+                    color: theme.colorScheme.onSurface,
+                  ).copyWith(fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TesseraSpace.s2,
+                  vertical: TesseraSpace.s0 + 2,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(TesseraRadius.sm - 4),
                 ),
                 child: Text(
                   l10n.workspaceActive,
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: TesseraTypography.bodySm(
                     color: theme.colorScheme.primary,
                   ),
                 ),
@@ -375,14 +400,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
           ),
           Text(
             active.rootPath,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.outline,
-              fontFamily: 'monospace',
-            ),
+            ).copyWith(fontFamily: 'monospace'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Row(
             children: [
               Expanded(
@@ -402,7 +426,9 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                               setState(() {});
                             },
                           ),
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                   onChanged: (v) {
                     setState(() {});
@@ -411,7 +437,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 ),
               ),
               if (_currentRelativePath.isNotEmpty) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: TesseraSpace.s2),
                 TextButton.icon(
                   onPressed: () {
                     setState(() => _currentRelativePath = '');
@@ -423,7 +449,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           _buildEntryList(theme, l10n, active),
         ],
       ),
@@ -443,23 +469,19 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     }
     if (_listError != null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
         child: Text(
           _listError!,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
+          style: TesseraTypography.bodySm(color: theme.colorScheme.error),
         ),
       );
     }
     if (_entries.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
         child: Text(
           _searchCtrl.text.isEmpty ? '(empty)' : 'No matches.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
-          ),
+          style: TesseraTypography.bodySm(color: theme.colorScheme.outline),
         ),
       );
     }
@@ -484,7 +506,9 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               entry.relativePath,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
+              style: TesseraTypography.bodySm(
+                color: theme.colorScheme.onSurface,
+              ),
             ),
             onTap: () => _navigateTo(active, entry),
           );
@@ -508,85 +532,102 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               size: 64,
               color: theme.colorScheme.outline,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TesseraSpace.s4),
             Text(
               l10n.workspaceEmpty,
-              style: theme.textTheme.titleMedium?.copyWith(
+              style: TesseraTypography.titleSm(
                 color: theme.colorScheme.outline,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
             Text(
               l10n.workspaceEmptySubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: TesseraTypography.bodySm(
                 color: theme.colorScheme.outline,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: TesseraSpace.s6),
             OutlinedButton.icon(
               onPressed: _addWorkspace,
               icon: const Icon(Icons.add),
               label: Text(l10n.workspaceAddTitle),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  vertical: TesseraSpace.s3,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(TesseraRadius.md),
+                ),
+              ),
             ),
           ],
         ),
       );
     }
-    return ListView.builder(
-      itemCount: wsState.workspaces.length,
-      itemBuilder: (ctx, i) {
-        final ws = wsState.workspaces[i];
-        final isActive = ws.id == wsState.activeWorkspaceId;
-        return ListTile(
-          leading: Icon(
-            isActive ? Icons.check_circle : Icons.folder_outlined,
-            color: isActive
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
-          ),
-          title: Text(ws.name),
-          subtitle: Text(
-            ws.rootPath,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-              fontFamily: 'monospace',
-            ),
-          ),
-          trailing: PopupMenuButton<String>(
-            onSelected: (v) {
-              switch (v) {
-                case 'active':
-                  _setActive(ws);
-                  break;
-                case 'rename':
-                  _renameWorkspace(ws);
-                  break;
-                case 'remove':
-                  _removeWorkspace(ws);
-                  break;
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'active',
-                enabled: !isActive,
-                child: Text(l10n.workspaceSetActive),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: TesseraContainer.formMaxWidth,
+        ),
+        child: ListView.builder(
+          itemCount: wsState.workspaces.length,
+          itemBuilder: (ctx, i) {
+            final ws = wsState.workspaces[i];
+            final isActive = ws.id == wsState.activeWorkspaceId;
+            return ListTile(
+              leading: Icon(
+                isActive ? Icons.check_circle : Icons.folder_outlined,
+                color: isActive
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
               ),
-              PopupMenuItem(value: 'rename', child: Text(l10n.workspaceRename)),
-              PopupMenuItem(
-                value: 'remove',
-                child: Text(
-                  l10n.workspaceRemove,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+              title: Text(ws.name),
+              subtitle: Text(
+                ws.rootPath,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TesseraTypography.bodySm(
+                  color: theme.colorScheme.outline,
+                ).copyWith(fontFamily: 'monospace'),
               ),
-            ],
-          ),
-        );
-      },
+              trailing: PopupMenuButton<String>(
+                onSelected: (v) {
+                  switch (v) {
+                    case 'active':
+                      _setActive(ws);
+                      break;
+                    case 'rename':
+                      _renameWorkspace(ws);
+                      break;
+                    case 'remove':
+                      _removeWorkspace(ws);
+                      break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'active',
+                    enabled: !isActive,
+                    child: Text(l10n.workspaceSetActive),
+                  ),
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: Text(l10n.workspaceRename),
+                  ),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(
+                      l10n.workspaceRemove,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

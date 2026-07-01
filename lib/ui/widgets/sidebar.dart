@@ -347,11 +347,11 @@ class _SidebarState extends State<Sidebar> {
                       child: ListTile(
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: colorScheme.primaryContainer,
+                          backgroundColor: colorScheme.surfaceContainerHigh,
                           child: Icon(
                             _modeIcon(conv.mode),
                             size: 16,
-                            color: colorScheme.onPrimaryContainer,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                         title: Row(
@@ -405,7 +405,7 @@ class _SidebarState extends State<Sidebar> {
                         dense: true,
                         selected: isDisplayed,
                         tileColor: isDisplayed
-                            ? colorScheme.primaryContainer.withValues(alpha: 0.3)
+                            ? colorScheme.surfaceContainerHigh
                             : null,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),

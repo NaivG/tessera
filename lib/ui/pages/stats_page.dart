@@ -1,9 +1,20 @@
+// =============================================================================
+// StatsPage · Tessera v1
+//
+// 数据统计页面 — 展示各 provider 的 token 消耗与缓存命中率。
+// 设计稿：docs/zh/design-system.md §4 (stats 行)
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
 
 import '../../models/provider_usage.dart';
 import '../../providers/providers.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 数据统计页面 — 展示各 provider 的 token 消耗与缓存命中率
 class StatsPage extends ConsumerWidget {
@@ -17,20 +28,43 @@ class StatsPage extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.statsAppBarTitle),
-        actions: [
-          if (stats.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: l10n.statsReset,
-              onPressed: () => _confirmReset(context, ref, l10n),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: l10n.statsAppBarTitle,
+              showBackButton: true,
+              actions: [
+                if (stats.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: l10n.statsReset,
+                    onPressed: () => _confirmReset(context, ref, l10n),
+                  ),
+              ],
             ),
-        ],
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: stats.isEmpty
+                      ? _buildEmptyState(l10n, theme, colorScheme)
+                      : _buildStatsList(
+                          context,
+                          ref,
+                          stats,
+                          l10n,
+                          theme,
+                          colorScheme,
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      body: stats.isEmpty
-          ? _buildEmptyState(l10n, theme, colorScheme)
-          : _buildStatsList(context, ref, stats, l10n, theme, colorScheme),
     );
   }
 
@@ -48,19 +82,17 @@ class StatsPage extends ConsumerWidget {
             size: 64,
             color: colorScheme.outlineVariant,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: TesseraSpace.s4),
           Text(
             l10n.statsEmpty,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: TesseraTypography.titleSm(
               color: colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Text(
             l10n.statsEmptySubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.outline,
-            ),
+            style: TesseraTypography.bodySm(color: colorScheme.outline),
             textAlign: TextAlign.center,
           ),
         ],
@@ -96,7 +128,10 @@ class StatsPage extends ConsumerWidget {
         : 0.0;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s4,
+        vertical: TesseraSpace.s4,
+      ),
       children: [
         // ── 总计卡片 ──
         _OverallCard(
@@ -109,19 +144,17 @@ class StatsPage extends ConsumerWidget {
           theme: theme,
           colorScheme: colorScheme,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: TesseraSpace.s5),
 
         // ── 每个 provider ──
         Text(
           l10n.settingsSectionLlmProviders,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: colorScheme.outline,
-          ),
+          style: TesseraTypography.titleLg(color: colorScheme.onSurface),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: TesseraSpace.s2),
         ...usages.map(
           (usage) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: TesseraSpace.s3),
             child: _ProviderCard(
               usage: usage,
               l10n: l10n,
@@ -192,58 +225,58 @@ class _OverallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.analytics_outlined,
-                    size: 20, color: colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.statsOverall,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _StatRow(
-              label: l10n.statsTotalTokens,
-              value: _formatNumber(totalTokens),
-              colorScheme: colorScheme,
-            ),
-            const SizedBox(height: 6),
-            _StatRow(
-              label: l10n.statsPromptTokens,
-              value: _formatNumber(totalPrompt),
-              colorScheme: colorScheme,
-            ),
-            const SizedBox(height: 6),
-            _StatRow(
-              label: l10n.statsCompletionTokens,
-              value: _formatNumber(totalCompletion),
-              colorScheme: colorScheme,
-            ),
-            const SizedBox(height: 6),
-            _StatRow(
-              label: l10n.statsRequests,
-              value: _formatNumber(totalRequests),
-              colorScheme: colorScheme,
-            ),
-            const SizedBox(height: 6),
-            _StatRow(
-              label: l10n.statsCacheHitRate,
-              value: _formatPercent(cacheHitRate),
-              colorScheme: colorScheme,
-            ),
-          ],
-        ),
+    return FlatPanel(
+      padding: const EdgeInsets.all(TesseraSpace.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.analytics_outlined,
+                size: 20,
+                color: colorScheme.primary,
+              ),
+              const SizedBox(width: TesseraSpace.s2),
+              Text(
+                l10n.statsOverall,
+                style: TesseraTypography.titleSm(
+                  color: colorScheme.onSurface,
+                ).copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: TesseraSpace.s4),
+          _StatRow(
+            label: l10n.statsTotalTokens,
+            value: _formatNumber(totalTokens),
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: TesseraSpace.s2),
+          _StatRow(
+            label: l10n.statsPromptTokens,
+            value: _formatNumber(totalPrompt),
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: TesseraSpace.s2),
+          _StatRow(
+            label: l10n.statsCompletionTokens,
+            value: _formatNumber(totalCompletion),
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: TesseraSpace.s2),
+          _StatRow(
+            label: l10n.statsRequests,
+            value: _formatNumber(totalRequests),
+            colorScheme: colorScheme,
+          ),
+          const SizedBox(height: TesseraSpace.s2),
+          _StatRow(
+            label: l10n.statsCacheHitRate,
+            value: _formatPercent(cacheHitRate),
+            colorScheme: colorScheme,
+          ),
+        ],
       ),
     );
   }
@@ -268,106 +301,105 @@ class _ProviderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── 标题行 ──
-            Row(
-              children: [
-                Icon(
-                  Icons.cloud_outlined,
-                  size: 20,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    usage.providerName.isNotEmpty
-                        ? usage.providerName
-                        : usage.providerId,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  usage.providerId,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.outline,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // ── 数据行 ──
-            Row(
-              children: [
-                Expanded(
-                  child: _MiniStat(
-                    label: l10n.statsTotalTokens,
-                    value: _formatNumber(usage.totalTokens),
-                    colorScheme: colorScheme,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MiniStat(
-                    label: l10n.statsRequests,
-                    value: _formatNumber(usage.totalRequests),
-                    colorScheme: colorScheme,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MiniStat(
-                    label: l10n.statsCacheHitRate,
-                    value: _formatPercent(usage.cacheHitRate),
-                    colorScheme: colorScheme,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // ── 进度条提示/补全 ──
-            if (usage.totalTokens > 0)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: usage.totalPromptTokens /
-                          usage.totalTokens,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      color: colorScheme.primary,
-                      minHeight: 6,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      _DotLabel(
-                        color: colorScheme.primary,
-                        label: '${l10n.statsPromptTokens}: ${_formatNumber(usage.totalPromptTokens)}',
-                        style: theme.textTheme.labelSmall,
-                      ),
-                      const SizedBox(width: 12),
-                      _DotLabel(
-                        color: colorScheme.outline,
-                        label: '${l10n.statsCompletionTokens}: ${_formatNumber(usage.totalCompletionTokens)}',
-                        style: theme.textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
-                ],
+    return FlatPanel(
+      padding: const EdgeInsets.all(TesseraSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── 标题行 ──
+          Row(
+            children: [
+              Icon(
+                Icons.cloud_outlined,
+                size: 20,
+                color: colorScheme.primary,
               ),
-          ],
-        ),
+              const SizedBox(width: TesseraSpace.s3 - 2),
+              Expanded(
+                child: Text(
+                  usage.providerName.isNotEmpty
+                      ? usage.providerName
+                      : usage.providerId,
+                  style: TesseraTypography.titleSm(
+                    color: colorScheme.onSurface,
+                  ).copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                usage.providerId,
+                style: TesseraTypography.bodySm(
+                  color: colorScheme.outline,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TesseraSpace.s4 - 2),
+
+          // ── 数据行 ──
+          Row(
+            children: [
+              Expanded(
+                child: _MiniStat(
+                  label: l10n.statsTotalTokens,
+                  value: _formatNumber(usage.totalTokens),
+                  colorScheme: colorScheme,
+                ),
+              ),
+              const SizedBox(width: TesseraSpace.s2),
+              Expanded(
+                child: _MiniStat(
+                  label: l10n.statsRequests,
+                  value: _formatNumber(usage.totalRequests),
+                  colorScheme: colorScheme,
+                ),
+              ),
+              const SizedBox(width: TesseraSpace.s2),
+              Expanded(
+                child: _MiniStat(
+                  label: l10n.statsCacheHitRate,
+                  value: _formatPercent(usage.cacheHitRate),
+                  colorScheme: colorScheme,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TesseraSpace.s3 - 2),
+
+          // ── 进度条提示/补全 ──
+          if (usage.totalTokens > 0)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(TesseraRadius.sm / 2),
+                  child: LinearProgressIndicator(
+                    value: usage.totalPromptTokens / usage.totalTokens,
+                    backgroundColor: colorScheme.surfaceContainerHigh,
+                    color: colorScheme.primary,
+                    minHeight: 6,
+                  ),
+                ),
+                const SizedBox(height: TesseraSpace.s1),
+                Row(
+                  children: [
+                    _DotLabel(
+                      color: colorScheme.primary,
+                      label:
+                          '${l10n.statsPromptTokens}: ${_formatNumber(usage.totalPromptTokens)}',
+                      style: TesseraTypography.bodySm(),
+                    ),
+                    const SizedBox(width: TesseraSpace.s3),
+                    _DotLabel(
+                      color: colorScheme.outline,
+                      label:
+                          '${l10n.statsCompletionTokens}: ${_formatNumber(usage.totalCompletionTokens)}',
+                      style: TesseraTypography.bodySm(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -390,14 +422,17 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13)),
+        Text(
+          label,
+          style: TesseraTypography.bodyMd(color: scheme.onSurfaceVariant),
+        ),
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 13,
+          style: TesseraTypography.bodyMd(color: scheme.onSurface).copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -419,30 +454,30 @@ class _MiniStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      padding: const EdgeInsets.symmetric(
+        vertical: TesseraSpace.s2,
+        horizontal: TesseraSpace.s3 - 2,
+      ),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(TesseraRadius.sm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: TextStyle(
+            style: TesseraTypography.bodySm(color: scheme.outline).copyWith(
               fontSize: 11,
-              color: colorScheme.outline,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: TesseraSpace.s0 + 2),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
-            ),
+            style: TesseraTypography.titleSm(color: scheme.onSurface)
+                .copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -474,7 +509,7 @@ class _DotLabel extends StatelessWidget {
             shape: BoxShape.circle,
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: TesseraSpace.s1),
         Text(label, style: style),
       ],
     );

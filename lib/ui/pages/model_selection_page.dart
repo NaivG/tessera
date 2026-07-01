@@ -1,3 +1,15 @@
+// =============================================================================
+// ModelSelectionPage · Tessera v1
+//
+// 模型选择设置页：配置各能力方向应使用哪个模型：
+//   - 主模型（文本 LLM）
+//   - 输入模态模型（视觉/音频/视频）
+//   - 输出模态模型（文生图/文生视频/文生语音）
+//   - LLM 辅助功能（话题检测/记忆整理/内容总结）
+//   - 其他模型（嵌入/排序）
+// 设计稿：docs/zh/design-system.md §4 (model-selection 行)
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +17,10 @@ import '../../core/core.dart';
 import '../../l10n/model_localization.dart';
 import '../../providers/providers.dart';
 import 'package:tessera/l10n/app_localizations.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/flat_panel.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 模型选择设置页
 ///
@@ -30,164 +46,207 @@ class ModelSelectionPage extends ConsumerWidget {
     bool mainSupports(ModelTag tag) => mainModelInfo?.tags.contains(tag) ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.modelSelectionAppBarTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _sectionHeader(context, l10n.modelSelectionSectionMain),
-          const SizedBox(height: 4),
-          Text(
-            l10n.modelSelectionMainSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: l10n.modelSelectionAppBarTitle,
+              showBackButton: true,
             ),
-          ),
-          const SizedBox(height: 8),
-          _buildSlotTile(context,
-            label: config.mainModel.displayLabel(state),
-            subtitle: l10n.modelSelectionMainLabel,
-            onTap: () => _pickModel(
-              context,
-              ref,
-              allModels,
-              (slot) {
-                if (slot != null) {
-                  ref.read(settingsProvider.notifier).setMainModel(slot);
-                }
-              },
-              filterType: ModelType.text,
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TesseraSpace.s4,
+                      vertical: TesseraSpace.s4,
+                    ),
+                    children: [
+                      _sectionHeader(
+                        context,
+                        l10n.modelSelectionSectionMain,
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Text(
+                        l10n.modelSelectionMainSubtitle,
+                        style: TesseraTypography.bodySm(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildSlotTile(
+                        context,
+                        label: config.mainModel.displayLabel(state),
+                        subtitle: l10n.modelSelectionMainLabel,
+                        onTap: () => _pickModel(
+                          context,
+                          ref,
+                          allModels,
+                          (slot) {
+                            if (slot != null) {
+                              ref
+                                  .read(settingsProvider.notifier)
+                                  .setMainModel(slot);
+                            }
+                          },
+                          filterType: ModelType.text,
+                        ),
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      _sectionHeader(
+                        context,
+                        l10n.modelSelectionSectionInput,
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Text(
+                        '${l10n.modelSelectionInputSubtitle}${l10n.modelSelectionInputHint}',
+                        style: TesseraTypography.bodySm(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ...ModelTag.values
+                          .where((t) => t != ModelTag.text)
+                          .map(
+                            (tag) => _buildInputRow(
+                              context,
+                              ref,
+                              state,
+                              config,
+                              allModels,
+                              tag,
+                              mainSupports(tag),
+                            ),
+                          ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      _sectionHeader(
+                        context,
+                        l10n.modelSelectionSectionOutput,
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Text(
+                        l10n.modelSelectionOutputSubtitle,
+                        style: TesseraTypography.bodySm(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ...ModelType.values
+                          .where(
+                            (t) =>
+                                t != ModelType.text &&
+                                t != ModelType.embedding &&
+                                t != ModelType.ranking,
+                          )
+                          .map(
+                            (type) => _buildOutputRow(
+                              context,
+                              ref,
+                              state,
+                              config,
+                              allModels,
+                              type,
+                            ),
+                          ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      _sectionHeader(
+                        context,
+                        l10n.modelSelectionSectionLlm,
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Text(
+                        l10n.modelSelectionLlmSubtitle,
+                        style: TesseraTypography.bodySm(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildOtherRow(
+                        context,
+                        ref,
+                        state,
+                        config,
+                        allModels,
+                        'topic_detection',
+                        l10n.modelSelectionTopicDetection,
+                        l10n.modelSelectionTopicDetectionHint,
+                        canUseMain: true,
+                      ),
+                      _buildOtherRow(
+                        context,
+                        ref,
+                        state,
+                        config,
+                        allModels,
+                        'memory_organization',
+                        l10n.modelSelectionMemoryOrganization,
+                        l10n.modelSelectionMemoryOrganizationHint,
+                        canUseMain: true,
+                      ),
+                      _buildOtherRow(
+                        context,
+                        ref,
+                        state,
+                        config,
+                        allModels,
+                        'content_summarization',
+                        l10n.modelSelectionContentSummarization,
+                        l10n.modelSelectionContentSummarizationHint,
+                        canUseMain: true,
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      _sectionHeader(
+                        context,
+                        l10n.modelSelectionSectionOther,
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Text(
+                        l10n.modelSelectionOtherSubtitle,
+                        style: TesseraTypography.bodySm(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildOtherRow(
+                        context,
+                        ref,
+                        state,
+                        config,
+                        allModels,
+                        'embedding',
+                        l10n.modelSelectionSectionEmbedding,
+                        l10n.modelSelectionEmbeddingHint,
+                      ),
+                      _buildOtherRow(
+                        context,
+                        ref,
+                        state,
+                        config,
+                        allModels,
+                        'ranking',
+                        l10n.modelSelectionRankingModel,
+                        l10n.modelSelectionRankingHint,
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s8),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-
-          const Divider(height: 32),
-
-          _sectionHeader(context, l10n.modelSelectionSectionInput),
-          const SizedBox(height: 4),
-          Text(
-            '${l10n.modelSelectionInputSubtitle}${l10n.modelSelectionInputHint}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...ModelTag.values
-              .where((t) => t != ModelTag.text)
-              .map((tag) => _buildInputRow(
-                    context,
-                    ref,
-                    state,
-                    config,
-                    allModels,
-                    tag,
-                    mainSupports(tag),
-                  )),
-
-          const Divider(height: 32),
-
-          _sectionHeader(context, l10n.modelSelectionSectionOutput),
-          const SizedBox(height: 4),
-          Text(
-            l10n.modelSelectionOutputSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...ModelType.values
-              .where(
-                (t) =>
-                    t != ModelType.text &&
-                    t != ModelType.embedding &&
-                    t != ModelType.ranking,
-              )
-              .map((type) => _buildOutputRow(
-                    context,
-                    ref,
-                    state,
-                    config,
-                    allModels,
-                    type,
-                  )),
-
-          const Divider(height: 32),
-
-          _sectionHeader(context, l10n.modelSelectionSectionLlm),
-          const SizedBox(height: 4),
-          Text(
-            l10n.modelSelectionLlmSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildOtherRow(
-            context,
-            ref,
-            state,
-            config,
-            allModels,
-            'topic_detection',
-            l10n.modelSelectionTopicDetection,
-            l10n.modelSelectionTopicDetectionHint,
-            canUseMain: true,
-          ),
-          _buildOtherRow(
-            context,
-            ref,
-            state,
-            config,
-            allModels,
-            'memory_organization',
-            l10n.modelSelectionMemoryOrganization,
-            l10n.modelSelectionMemoryOrganizationHint,
-            canUseMain: true,
-          ),
-          _buildOtherRow(
-            context,
-            ref,
-            state,
-            config,
-            allModels,
-            'content_summarization',
-            l10n.modelSelectionContentSummarization,
-            l10n.modelSelectionContentSummarizationHint,
-            canUseMain: true,
-          ),
-
-          const Divider(height: 32),
-
-          _sectionHeader(context, l10n.modelSelectionSectionOther),
-          const SizedBox(height: 4),
-          Text(
-            l10n.modelSelectionOtherSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildOtherRow(
-            context,
-            ref,
-            state,
-            config,
-            allModels,
-            'embedding',
-            l10n.modelSelectionSectionEmbedding,
-            l10n.modelSelectionEmbeddingHint,
-          ),
-          _buildOtherRow(
-            context,
-            ref,
-            state,
-            config,
-            allModels,
-            'ranking',
-            l10n.modelSelectionRankingModel,
-            l10n.modelSelectionRankingHint,
-          ),
-
-          const SizedBox(height: 40),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -229,21 +288,29 @@ class ModelSelectionPage extends ConsumerWidget {
       currentLabel = l10n.modelSelectionNotConfigured;
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s3,
+          vertical: TesseraSpace.s2,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 _buildTagChip(theme, tag),
-                const SizedBox(width: 8),
-                Text(l10n.modelTagName(tag), style: theme.textTheme.titleSmall),
+                const SizedBox(width: TesseraSpace.s2),
+                Text(
+                  l10n.modelTagName(tag),
+                  style: TesseraTypography.titleSm(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
             Row(
               children: [
                 Expanded(
@@ -261,17 +328,17 @@ class ModelSelectionPage extends ConsumerWidget {
                           : l10n.commonClear,
                       filterTag: tag,
                     ),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(TesseraRadius.sm),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        horizontal: TesseraSpace.s3,
+                        vertical: TesseraSpace.s2 + TesseraSpace.s0,
                       ),
                       decoration: BoxDecoration(
                         border: Border.all(
                           color: theme.colorScheme.outlineVariant,
                         ),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(TesseraRadius.sm),
                       ),
                       child: Row(
                         children: [
@@ -280,11 +347,13 @@ class ModelSelectionPage extends ConsumerWidget {
                             size: 16,
                             color: theme.colorScheme.primary,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: TesseraSpace.s2),
                           Expanded(
                             child: Text(
                               currentLabel,
-                              style: theme.textTheme.bodyMedium,
+                              style: TesseraTypography.bodyMd(
+                                color: theme.colorScheme.onSurface,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -300,18 +369,21 @@ class ModelSelectionPage extends ConsumerWidget {
               ],
             ),
             if (mainOk && slot != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: TesseraSpace.s1),
               TextButton.icon(
                 onPressed: () => ref
                     .read(settingsProvider.notifier)
                     .setInputModality(tag, null),
                 icon: const Icon(Icons.undo, size: 14),
-                label: Text(
-                  l10n.modelSelectionUseMainModel,
-                  style: const TextStyle(fontSize: 12),
-                ),
+                label: Text(l10n.modelSelectionUseMainModel),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TesseraSpace.s2,
+                    vertical: TesseraSpace.s1,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ),
             ],
@@ -338,26 +410,31 @@ class ModelSelectionPage extends ConsumerWidget {
         ? slot.displayLabel(state)
         : l10n.modelSelectionNotConfigured;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s3,
+          vertical: TesseraSpace.s2,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 _buildTypeChip(theme, type),
-                const SizedBox(width: 8),
+                const SizedBox(width: TesseraSpace.s2),
                 Expanded(
                   child: Text(
                     l10n.modelTypeName(type),
-                    style: theme.textTheme.titleSmall,
+                    style: TesseraTypography.titleSm(
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
             InkWell(
               onTap: () => _pickModel(
                 context,
@@ -369,15 +446,15 @@ class ModelSelectionPage extends ConsumerWidget {
                 allowClear: true,
                 filterType: type,
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(TesseraRadius.sm),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                  horizontal: TesseraSpace.s3,
+                  vertical: TesseraSpace.s2 + TesseraSpace.s0,
                 ),
                 decoration: BoxDecoration(
                   border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(TesseraRadius.sm),
                 ),
                 child: Row(
                   children: [
@@ -386,11 +463,13 @@ class ModelSelectionPage extends ConsumerWidget {
                       size: 16,
                       color: theme.colorScheme.primary,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: TesseraSpace.s2),
                     Expanded(
                       child: Text(
                         currentLabel,
-                        style: theme.textTheme.bodyMedium,
+                        style: TesseraTypography.bodyMd(
+                          color: theme.colorScheme.onSurface,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -444,10 +523,13 @@ class ModelSelectionPage extends ConsumerWidget {
       currentLabel = l10n.modelSelectionNotConfigured;
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TesseraSpace.s3,
+          vertical: TesseraSpace.s2,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -457,10 +539,15 @@ class ModelSelectionPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: theme.textTheme.titleSmall),
+                      Text(
+                        label,
+                        style: TesseraTypography.titleSm(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
                       Text(
                         hint,
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        style: TesseraTypography.bodySm(
                           color: theme.colorScheme.outline,
                         ),
                       ),
@@ -469,7 +556,7 @@ class ModelSelectionPage extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TesseraSpace.s2),
             InkWell(
               onTap: () => _pickModel(
                 context,
@@ -484,15 +571,15 @@ class ModelSelectionPage extends ConsumerWidget {
                     : l10n.modelSelectionClearSelection,
                 filterType: _otherKeyToType(key),
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(TesseraRadius.sm),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                  horizontal: TesseraSpace.s3,
+                  vertical: TesseraSpace.s2 + TesseraSpace.s0,
                 ),
                 decoration: BoxDecoration(
                   border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(TesseraRadius.sm),
                 ),
                 child: Row(
                   children: [
@@ -501,11 +588,13 @@ class ModelSelectionPage extends ConsumerWidget {
                       size: 16,
                       color: theme.colorScheme.primary,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: TesseraSpace.s2),
                     Expanded(
                       child: Text(
                         currentLabel,
-                        style: theme.textTheme.bodyMedium,
+                        style: TesseraTypography.bodyMd(
+                          color: theme.colorScheme.onSurface,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -518,18 +607,21 @@ class ModelSelectionPage extends ConsumerWidget {
               ),
             ),
             if (canUseMain && slot != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: TesseraSpace.s1),
               TextButton.icon(
                 onPressed: () => ref
                     .read(settingsProvider.notifier)
                     .setOtherModel(key, null),
                 icon: const Icon(Icons.undo, size: 14),
-                label: Text(
-                  l10n.modelSelectionUseMainModel,
-                  style: const TextStyle(fontSize: 12),
-                ),
+                label: Text(l10n.modelSelectionUseMainModel),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TesseraSpace.s2,
+                    vertical: TesseraSpace.s1,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ),
             ],
@@ -548,14 +640,27 @@ class ModelSelectionPage extends ConsumerWidget {
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Icon(Icons.smart_toy, color: theme.colorScheme.primary),
-        title: Text(label, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.arrow_drop_down),
-        onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TesseraSpace.s2),
+      child: FlatPanel(
+        child: ListTile(
+          leading: Icon(Icons.smart_toy, color: theme.colorScheme.primary),
+          title: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TesseraTypography.titleSm(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TesseraTypography.bodySm(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          trailing: const Icon(Icons.arrow_drop_down),
+          onTap: onTap,
+        ),
       ),
     );
   }
@@ -631,11 +736,15 @@ class ModelSelectionPage extends ConsumerWidget {
                   ),
                   title: Text(
                     entry.model.id,
-                    style: const TextStyle(fontSize: 14),
+                    style: TesseraTypography.titleSm(
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
                   subtitle: Text(
                     '${entry.provider.displayName}${entry.model.type == ModelType.text ? "" : " \u00b7 ${l10n.modelTypeName(entry.model.type)}"}$tagsStr',
-                    style: const TextStyle(fontSize: 12),
+                    style: TesseraTypography.bodySm(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   onTap: () => Navigator.pop(
                     ctx,
@@ -668,47 +777,50 @@ class ModelSelectionPage extends ConsumerWidget {
   // ── 辅助组件 ──
 
   static Widget _sectionHeader(BuildContext context, String title) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
       child: Text(
         title,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        style: TesseraTypography.titleLg(color: scheme.onSurface),
       ),
     );
   }
 
   static Widget _buildTagChip(ThemeData theme, ModelTag tag) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s2,
+        vertical: TesseraSpace.s0 + 2,
+      ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(6),
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(TesseraRadius.sm - 2),
       ),
       child: Text(
         tag.icon,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onTertiaryContainer,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TesseraTypography.bodySm(
+          color: theme.colorScheme.onSurface,
+        ).copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
 
   static Widget _buildTypeChip(ThemeData theme, ModelType type) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TesseraSpace.s2,
+        vertical: TesseraSpace.s0 + 2,
+      ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(6),
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(TesseraRadius.sm - 2),
       ),
       child: Text(
         type.shortName,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSecondaryContainer,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TesseraTypography.bodySm(
+          color: theme.colorScheme.onSurface,
+        ).copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }

@@ -1,4 +1,12 @@
-import 'dart:async';
+// =============================================================================
+// MainPage · Tessera v1
+//
+// 响应式: SideRail (>=1024dp) / Drawer (<1024dp) + 聊天区域。
+// 结构遵循 docs/zh/design-system.md §5.1:
+//   - 移动 (< 1024dp): TopBar 56dp + Drawer 280dp
+//   - 桌面 (>= 1024dp): SideRail 永久显示 + TopBar 64dp
+//   - 消息流居中 max 720
+// =============================================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +18,12 @@ import '../../models/conversation.dart';
 import '../../models/message.dart';
 import '../../providers/providers.dart';
 import '../../services/conversation_service.dart';
+import '../theme/tokens.dart';
 import '../widgets/chat_content_view.dart';
+import '../widgets/composer.dart';
 import '../widgets/conversation_menu.dart';
-import '../widgets/message_input.dart';
+import '../widgets/hairline_divider.dart';
+import '../widgets/minimal_top_bar.dart';
 import '../widgets/sidebar.dart';
 
 /// 主页面 — 响应式侧边栏 + 聊天区域
@@ -23,32 +34,16 @@ class MainPage extends ConsumerStatefulWidget {
   ConsumerState<MainPage> createState() => _MainPageState();
 }
 
-class _MainPageState extends ConsumerState<MainPage>
-    with TickerProviderStateMixin {
+class _MainPageState extends ConsumerState<MainPage> {
   final ConversationService _convService = ConversationService();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool _loading = true;
 
-  // 横屏模式侧边栏动画
-  late final AnimationController _sidebarAnimController;
-  late final Animation<double> _sidebarAnim;
-  bool _sidebarVisible = true;
-
   @override
   void initState() {
     super.initState();
-    _sidebarAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    );
-    _sidebarAnim = CurvedAnimation(
-      parent: _sidebarAnimController,
-      curve: Curves.easeInOut,
-    );
-    _sidebarAnimController.value = 1.0;
 
-    // 初始化 ChatNotifier
     final chat = ref.read(chatProvider.notifier);
     final settings = ref.read(settingsProvider);
     chat.configureCapabilities(settings);
@@ -57,20 +52,12 @@ class _MainPageState extends ConsumerState<MainPage>
     _loadConversations();
   }
 
-  @override
-  void dispose() {
-    _sidebarAnimController.dispose();
-    super.dispose();
-  }
-
-  // ── 对话列表 ──
-
   Future<void> _loadConversations() async {
     setState(() => _loading = true);
     try {
       await ref.read(conversationListProvider.notifier).refresh();
     } catch (_) {}
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
 
   String? get _activeConversationId {
@@ -86,8 +73,6 @@ class _MainPageState extends ConsumerState<MainPage>
     }
     final notifier = ref.read(chatProvider.notifier);
     notifier.configureCapabilities(ref.read(settingsProvider));
-    // 使用 setDisplayedConversation 而非旧 loadConversation:
-    // 不取消运行中的流,只切换显示指针。
     await notifier.setDisplayedConversation(conv.id);
   }
 
@@ -95,14 +80,11 @@ class _MainPageState extends ConsumerState<MainPage>
     if (_scaffoldKey.currentState?.isDrawerOpen == true) {
       Navigator.of(context).pop();
     }
-    // 使用 enterDraft 而非 clear:不取消运行中的流,仅进入草稿状态。
-    // MessageInput 在 UI 层根据 runningConversationId 判断是否禁用。
     ref.read(chatProvider.notifier).enterDraft();
   }
 
   Future<void> _deleteConversation(String id) async {
     final chatState = ref.read(chatProvider);
-    // 守卫:正在运行的对话不允许删除(避免打断流式输出)
     if (chatState.runningConversationId == id) {
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
@@ -115,7 +97,6 @@ class _MainPageState extends ConsumerState<MainPage>
     await _convService.deleteConversation(id);
     ref.read(conversationListProvider.notifier).remove(id);
     ref.read(chatProvider.notifier).removeConversation(id);
-    // 如果当前显示的就是被删除的对话,清空显示指针
     if (_activeConversationId == id) {
       ref.read(chatProvider.notifier).enterDraft();
     }
@@ -123,7 +104,6 @@ class _MainPageState extends ConsumerState<MainPage>
 
   Future<void> _renameConversation(String id, String newTitle) async {
     await _convService.renameConversation(id, newTitle);
-    // 同步更新内存中的标题
     final conv = ref.read(chatProvider).conversation;
     if (conv?.id == id) {
       conv!.title = newTitle;
@@ -131,9 +111,11 @@ class _MainPageState extends ConsumerState<MainPage>
     ref.read(conversationListProvider.notifier).updateTitle(id, newTitle);
   }
 
-  void _openSettings() {
-    Navigator.of(context).pushNamed('/settings');
-  }
+  void _openSettings() =>
+      Navigator.of(context).pushNamed('/settings');
+
+  void _openProfile() =>
+      Navigator.of(context).pushNamed('/profile');
 
   // ── 发送消息 ──
 
@@ -218,7 +200,7 @@ class _MainPageState extends ConsumerState<MainPage>
     );
   }
 
-  String get _title {
+  String _title(BuildContext context) {
     final state = ref.watch(chatProvider);
     return state.conversation?.title ??
         AppLocalizations.of(context)!.chatNewConversation;
@@ -226,76 +208,37 @@ class _MainPageState extends ConsumerState<MainPage>
 
   // ── 布局 ──
 
-  static const double _sidebarWidth = 280;
-  static const double _breakpoint = 600;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final chatData = ref.watch(chatProvider);
-
     if (_loading) {
-      return Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: theme.colorScheme.primary),
-        ),
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= _breakpoint;
+        final isWide = TesseraBreakpoint.isExpanded(context) ||
+            TesseraBreakpoint.isMedium(context);
         if (isWide) {
-          return _buildWideLayout(theme, chatData);
-        } else {
-          return _buildNarrowLayout(theme);
+          return _buildWideLayout(context);
         }
+        return _buildNarrowLayout(context);
       },
     );
   }
 
-  Widget _buildNarrowLayout(ThemeData theme) {
+  Widget _buildNarrowLayout(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final chatNotifier = ref.read(chatProvider.notifier);
+    final chat = ref.watch(chatProvider);
 
     return Scaffold(
       key: _scaffoldKey,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
-        title: Text(_title, style: theme.textTheme.titleMedium),
-        actions: [
-          ConversationMenu(
-            conversation: ref.watch(chatProvider).conversation,
-            pendingMode: ref.watch(chatProvider).pendingMode,
-            sessions: ref.watch(sessionProvider).sessions,
-            activeSessionId: ref.watch(sessionProvider).activeSessionId,
-            onSwitchSession: (id) =>
-                ref.read(chatProvider.notifier).switchSession(id),
-            onSwitchMode: (mode) =>
-                ref.read(chatProvider.notifier).setPendingMode(mode),
-          ),
-          // Stop 按钮:只要存在运行中的对话就显示,不要求 displayed == running
-          if (ref.watch(chatProvider).runningConversationId != null)
-            IconButton(
-              icon: const Icon(Icons.stop),
-              onPressed: () => chatNotifier.stopStreaming(),
-            ),
-          // Regenerate:仅当无运行中对话且当前显示对话有消息时
-          if (ref.watch(chatProvider).runningConversationId == null &&
-              ref.watch(chatProvider).messages.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: () => chatNotifier.retry(
-                streamEnabled: ref.read(settingsProvider).streamEnabled,
-              ),
-            ),
-        ],
-      ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       drawer: Drawer(
-        width: _sidebarWidth,
+        width: TesseraContainer.drawerWidth,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         child: Sidebar(
           conversations: ref.watch(conversationListProvider),
           isPermanent: false,
@@ -306,30 +249,55 @@ class _MainPageState extends ConsumerState<MainPage>
           onSettings: _openSettings,
           displayName: settings.userDisplayName,
           avatarPath: settings.userAvatarPath,
-          onProfile: () => Navigator.of(context).pushNamed('/profile'),
-          runningConversationId: ref.watch(chatProvider).runningConversationId,
-          displayedConversationId: ref.watch(chatProvider).conversation?.id,
+          onProfile: _openProfile,
+          runningConversationId: chat.runningConversationId,
+          displayedConversationId: chat.conversation?.id,
         ),
       ),
-      body: _buildChatArea(theme),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: _title(context),
+              leading: IconButton(
+                icon: const Icon(Icons.menu, size: 20),
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
+              actions: _topBarActions(context, chat, chatNotifier),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.chatMaxWidth,
+                  ),
+                  child: ChatContentView(
+                    onSend: _handleSend,
+                    onModify: _handleModify,
+                    onRegenerate: _handleRegenerate,
+                    onShare: _handleShare,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildWideLayout(ThemeData theme, ChatData chatData) {
+  Widget _buildWideLayout(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final chatNotifier = ref.read(chatProvider.notifier);
+    final chat = ref.watch(chatProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: scheme.surface,
       body: Row(
         children: [
-          AnimatedBuilder(
-            animation: _sidebarAnim,
-            builder: (context, child) {
-              return SizedBox(
-                width: _sidebarWidth * _sidebarAnim.value,
-                child: OverflowBox(maxWidth: _sidebarWidth, child: child),
-              );
-            },
+          SizedBox(
+            width: TesseraContainer.sideRailWidth,
             child: Sidebar(
               conversations: ref.watch(conversationListProvider),
               isPermanent: true,
@@ -338,52 +306,37 @@ class _MainPageState extends ConsumerState<MainPage>
               onDeleteConversation: _deleteConversation,
               onRenameConversation: _renameConversation,
               onSettings: _openSettings,
-              onToggleCollapse: _toggleSidebar,
               displayName: settings.userDisplayName,
               avatarPath: settings.userAvatarPath,
-              onProfile: () => Navigator.of(context).pushNamed('/profile'),
-              runningConversationId: ref.watch(chatProvider).runningConversationId,
-              displayedConversationId: ref.watch(chatProvider).conversation?.id,
+              onProfile: _openProfile,
+              runningConversationId: chat.runningConversationId,
+              displayedConversationId: chat.conversation?.id,
             ),
           ),
-          Container(width: 1, color: theme.colorScheme.outlineVariant),
+          const VerticalHairline(),
           Expanded(
-            child: Scaffold(
-              appBar: AppBar(
-                leading: _sidebarVisible
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.menu),
-                        onPressed: _toggleSidebar,
+            child: Column(
+              children: [
+                MinimalTopBar(
+                  title: _title(context),
+                  actions: _topBarActions(context, chat, chatNotifier),
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: TesseraContainer.chatMaxWidth,
                       ),
-                title: Text(_title, style: theme.textTheme.titleMedium),
-                actions: [
-                  ConversationMenu(
-                    conversation: chatData.conversation,
-                    pendingMode: chatData.pendingMode,
-                    sessions: ref.watch(sessionProvider).sessions,
-                    activeSessionId: ref.watch(sessionProvider).activeSessionId,
-                    onSwitchSession: (id) =>
-                        ref.read(chatProvider.notifier).switchSession(id),
-                    onSwitchMode: (mode) =>
-                        ref.read(chatProvider.notifier).setPendingMode(mode),
+                      child: ChatContentView(
+                        onSend: _handleSend,
+                        onModify: _handleModify,
+                        onRegenerate: _handleRegenerate,
+                        onShare: _handleShare,
+                      ),
+                    ),
                   ),
-                  if (chatData.runningConversationId != null)
-                    IconButton(
-                      icon: const Icon(Icons.stop),
-                      onPressed: () => chatNotifier.stopStreaming(),
-                    ),
-                  if (chatData.runningConversationId == null &&
-                      chatData.messages.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.refresh),
-                      onPressed: () => chatNotifier.retry(
-                        streamEnabled: ref.read(settingsProvider).streamEnabled,
-                      ),
-                    ),
-                ],
-              ),
-              body: _buildChatArea(theme),
+                ),
+              ],
             ),
           ),
         ],
@@ -391,23 +344,46 @@ class _MainPageState extends ConsumerState<MainPage>
     );
   }
 
-  void _toggleSidebar() {
-    setState(() {
-      _sidebarVisible = !_sidebarVisible;
-      if (_sidebarVisible) {
-        _sidebarAnimController.forward();
-      } else {
-        _sidebarAnimController.reverse();
-      }
-    });
-  }
-
-  Widget _buildChatArea(ThemeData theme) {
-    return ChatContentView(
-      onSend: _handleSend,
-      onModify: _handleModify,
-      onRegenerate: _handleRegenerate,
-      onShare: _handleShare,
+  List<Widget> _topBarActions(
+    BuildContext context,
+    dynamic chat,
+    dynamic chatNotifier,
+  ) {
+    final actions = <Widget>[];
+    actions.add(
+      ConversationMenu(
+        conversation: chat.conversation,
+        pendingMode: chat.pendingMode,
+        sessions: ref.watch(sessionProvider).sessions,
+        activeSessionId: ref.watch(sessionProvider).activeSessionId,
+        onSwitchSession: (id) =>
+            ref.read(chatProvider.notifier).switchSession(id),
+        onSwitchMode: (mode) =>
+            ref.read(chatProvider.notifier).setPendingMode(mode),
+      ),
     );
+    // Stop 按钮:运行中的会话
+    if (chat.runningConversationId != null) {
+      actions.add(
+        IconButton(
+          icon: const Icon(Icons.stop, size: 20),
+          tooltip: '停止',
+          onPressed: () => chatNotifier.stopStreaming(),
+        ),
+      );
+    }
+    // Regenerate
+    if (chat.runningConversationId == null && chat.messages.isNotEmpty) {
+      actions.add(
+        IconButton(
+          icon: const Icon(Icons.refresh, size: 20),
+          tooltip: '重新生成',
+          onPressed: () => chatNotifier.retry(
+            streamEnabled: ref.read(settingsProvider).streamEnabled,
+          ),
+        ),
+      );
+    }
+    return actions;
   }
 }

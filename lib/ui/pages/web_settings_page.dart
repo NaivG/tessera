@@ -1,3 +1,11 @@
+// =============================================================================
+// WebSettingsPage · Tessera v1
+//
+// 第一方 web_fetch / web_search 工具的设置页。
+// 入口在 SettingsPage → "网络" section → ListTile → Navigator.pushNamed('/web-settings')
+// 设计稿：docs/zh/design-system.md §4 (web-settings 行)
+// =============================================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +14,9 @@ import '../../core/web_search_engine.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/web_config.dart';
 import '../../providers/providers.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/minimal_top_bar.dart';
 
 // =============================================================================
 // WebSettingsPage — 第一方 web_fetch / web_search 工具的设置页
@@ -70,154 +81,203 @@ class _WebSettingsPageState extends ConsumerState<WebSettingsPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.webSettingsTitle),
-        actions: [
-          IconButton(
-            tooltip: l10n.webResetDefaults,
-            icon: const Icon(Icons.restart_alt),
-            onPressed: () => _confirmReset(notifier),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _SectionHeader(l10n.settingsSectionNetwork),
-          const SizedBox(height: 8),
-
-          // ---------- 工具开关 ----------
-          SwitchListTile(
-            title: Text(l10n.webFetchToolToggle),
-            subtitle: Text(l10n.webFetchToolToggleSubtitle),
-            value: cfg.webFetchEnabled,
-            onChanged: (v) =>
-                _onChanged(() => notifier.setWebFetchEnabled(v)),
-          ),
-          SwitchListTile(
-            title: Text(l10n.webSearchToolToggle),
-            subtitle: Text(l10n.webSearchToolToggleSubtitle),
-            value: cfg.webSearchEnabled,
-            onChanged: (v) =>
-                _onChanged(() => notifier.setWebSearchEnabled(v)),
-          ),
-
-          const Divider(height: 32),
-
-          // ---------- 搜索引擎 ----------
-          _SectionHeader(l10n.webSearchEngineLabel),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              l10n.webSearchEngineSubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: l10n.webSettingsTitle,
+              showBackButton: true,
+              actions: [
+                IconButton(
+                  tooltip: l10n.webResetDefaults,
+                  icon: const Icon(Icons.restart_alt),
+                  onPressed: () => _confirmReset(notifier),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          ...WebSearchEngineRegistry.instance.all.map(
-            (engine) => RadioListTile<String>(
-              title: Text(engine.displayName),
-              subtitle: Text(engine.endpoint),
-              value: engine.id,
-              groupValue: cfg.searchEngineId,
-              onChanged: (v) {
-                if (v != null) _onChanged(() => notifier.setSearchEngine(v));
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          _EngineOptionsEditor(
-            options: cfg.searchEngineOptions,
-            onChanged: (next) =>
-                _onChanged(() => notifier.setSearchEngineOptions(next)),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => _openTestSearchDialog(),
-                icon: const Icon(Icons.play_arrow, size: 18),
-                label: Text(l10n.webTestSearchEngine),
-              ),
-            ),
-          ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TesseraSpace.s4,
+                      vertical: TesseraSpace.s4,
+                    ),
+                    children: [
+                      _SectionHeader(l10n.settingsSectionNetwork),
+                      const SizedBox(height: TesseraSpace.s2),
 
-          const Divider(height: 32),
+                      // ---------- 工具开关 ----------
+                      SwitchListTile(
+                        title: Text(l10n.webFetchToolToggle),
+                        subtitle: Text(l10n.webFetchToolToggleSubtitle),
+                        value: cfg.webFetchEnabled,
+                        onChanged: (v) =>
+                            _onChanged(() => notifier.setWebFetchEnabled(v)),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.webSearchToolToggle),
+                        subtitle: Text(l10n.webSearchToolToggleSubtitle),
+                        value: cfg.webSearchEnabled,
+                        onChanged: (v) =>
+                            _onChanged(() => notifier.setWebSearchEnabled(v)),
+                      ),
 
-          // ---------- 域名白名单 ----------
-          _SectionHeader(l10n.webAllowlistToggle),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              l10n.webAllowlistToggleSubtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          SwitchListTile(
-            title: Text(l10n.webAllowlistToggle),
-            value: cfg.useAllowlist,
-            onChanged: (v) =>
-                _onChanged(() => notifier.setUseAllowlist(v)),
-          ),
-          if (cfg.useAllowlist) _buildAllowlistEditor(cfg, notifier),
+                      const SizedBox(height: TesseraSpace.s6),
 
-          const Divider(height: 32),
+                      // ---------- 搜索引擎 ----------
+                      _SectionHeader(l10n.webSearchEngineLabel),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TesseraSpace.s1,
+                        ),
+                        child: Text(
+                          l10n.webSearchEngineSubtitle,
+                          style: TesseraTypography.bodySm(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      ...WebSearchEngineRegistry.instance.all.map(
+                        (engine) => RadioListTile<String>(
+                          title: Text(
+                            engine.displayName,
+                            style: TesseraTypography.titleSm(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          subtitle: Text(
+                            engine.endpoint,
+                            style: TesseraTypography.bodySm(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          value: engine.id,
+                          groupValue: cfg.searchEngineId,
+                          onChanged: (v) {
+                            if (v != null) {
+                              _onChanged(() => notifier.setSearchEngine(v));
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _EngineOptionsEditor(
+                        options: cfg.searchEngineOptions,
+                        onChanged: (next) =>
+                            _onChanged(() => notifier.setSearchEngineOptions(next)),
+                      ),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TesseraSpace.s1,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openTestSearchDialog(),
+                            icon: const Icon(Icons.play_arrow, size: 18),
+                            label: Text(l10n.webTestSearchEngine),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: TesseraSpace.s3,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  TesseraRadius.md,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
 
-          // ---------- 请求默认值 ----------
-          _SectionHeader(l10n.settingsSectionRequest),
-          const SizedBox(height: 8),
-          _LabeledTextField(
-            label: l10n.webUserAgent,
-            hint: l10n.webUserAgentHint,
-            controller: _userAgentCtrl,
-            onSubmitted: (v) =>
-                _onChanged(() => notifier.setDefaultUserAgent(v)),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _LabeledTextField(
-                  label: l10n.webTimeout,
-                  hint: '1-600',
-                  controller: _timeoutCtrl,
-                  keyboardType: TextInputType.number,
-                  onSubmitted: (v) {
-                    final n = int.tryParse(v.trim());
-                    if (n != null && n >= 1) {
-                      _onChanged(() => notifier.setDefaultTimeoutSec(n));
-                    }
-                  },
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      // ---------- 域名白名单 ----------
+                      _SectionHeader(l10n.webAllowlistToggle),
+                      const SizedBox(height: TesseraSpace.s1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TesseraSpace.s1,
+                        ),
+                        child: Text(
+                          l10n.webAllowlistToggleSubtitle,
+                          style: TesseraTypography.bodySm(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.webAllowlistToggle),
+                        value: cfg.useAllowlist,
+                        onChanged: (v) =>
+                            _onChanged(() => notifier.setUseAllowlist(v)),
+                      ),
+                      if (cfg.useAllowlist) _buildAllowlistEditor(cfg, notifier),
+
+                      const SizedBox(height: TesseraSpace.s6),
+
+                      // ---------- 请求默认值 ----------
+                      _SectionHeader(l10n.settingsSectionRequest),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _LabeledTextField(
+                        label: l10n.webUserAgent,
+                        hint: l10n.webUserAgentHint,
+                        controller: _userAgentCtrl,
+                        onSubmitted: (v) =>
+                            _onChanged(() => notifier.setDefaultUserAgent(v)),
+                      ),
+                      const SizedBox(height: TesseraSpace.s3),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _LabeledTextField(
+                              label: l10n.webTimeout,
+                              hint: '1-600',
+                              controller: _timeoutCtrl,
+                              keyboardType: TextInputType.number,
+                              onSubmitted: (v) {
+                                final n = int.tryParse(v.trim());
+                                if (n != null && n >= 1) {
+                                  _onChanged(
+                                    () => notifier.setDefaultTimeoutSec(n),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: TesseraSpace.s3),
+                          Expanded(
+                            child: _LabeledTextField(
+                              label: l10n.webMaxChars,
+                              hint: l10n.webMaxCharsHint,
+                              controller: _maxCharsCtrl,
+                              keyboardType: TextInputType.number,
+                              onSubmitted: (v) {
+                                final n = int.tryParse(v.trim());
+                                if (n != null && n >= 1000) {
+                                  _onChanged(() => notifier.setDefaultMaxChars(n));
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: TesseraSpace.s6),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _LabeledTextField(
-                  label: l10n.webMaxChars,
-                  hint: l10n.webMaxCharsHint,
-                  controller: _maxCharsCtrl,
-                  keyboardType: TextInputType.number,
-                  onSubmitted: (v) {
-                    final n = int.tryParse(v.trim());
-                    if (n != null && n >= 1000) {
-                      _onChanged(() => notifier.setDefaultMaxChars(n));
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -230,27 +290,25 @@ class _WebSettingsPageState extends ConsumerState<WebSettingsPage> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: TesseraSpace.s1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (cfg.allowedDomains.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
               child: Text(
                 l10n.webAllowlistEmpty,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
+                style: TesseraTypography.bodySm(color: theme.colorScheme.error),
               ),
             )
           else
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: TesseraSpace.s2,
+              runSpacing: TesseraSpace.s2,
               children: cfg.allowedDomains.map((d) {
                 return InputChip(
-                  label: Text(d, style: const TextStyle(fontSize: 12)),
+                  label: Text(d, style: TesseraTypography.bodySm()),
                   onDeleted: () =>
                       _onChanged(() => notifier.removeAllowedDomain(d)),
                   deleteIcon: const Icon(Icons.close, size: 16),
@@ -258,7 +316,7 @@ class _WebSettingsPageState extends ConsumerState<WebSettingsPage> {
                 );
               }).toList(),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Row(
             children: [
               Expanded(
@@ -267,7 +325,9 @@ class _WebSettingsPageState extends ConsumerState<WebSettingsPage> {
                   decoration: InputDecoration(
                     hintText: l10n.webAllowlistAddHint,
                     isDense: true,
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                   onSubmitted: (v) {
                     if (v.trim().isNotEmpty) {
@@ -277,7 +337,7 @@ class _WebSettingsPageState extends ConsumerState<WebSettingsPage> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: TesseraSpace.s2),
               FilledButton.icon(
                 onPressed: () {
                   final v = _newDomainCtrl.text.trim();
@@ -365,16 +425,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
       child: Text(
         label,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
+        style: TesseraTypography.titleLg(color: scheme.onSurface),
       ),
     );
   }
@@ -401,23 +457,28 @@ class _LabeledTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelLarge),
+        Text(
+          label,
+          style: TesseraTypography.titleSm(color: theme.colorScheme.onSurface),
+        ),
         if (hint != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: TesseraSpace.s1),
           Text(
             hint!,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
-        const SizedBox(height: 6),
+        const SizedBox(height: TesseraSpace.s2),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
-            border: OutlineInputBorder(),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(TesseraRadius.md),
+            ),
           ),
           onSubmitted: onSubmitted,
           onEditingComplete: () => onSubmitted(controller.text),
@@ -457,38 +518,40 @@ class _EngineOptionsEditorState extends State<_EngineOptionsEditor> {
     final theme = Theme.of(context);
     final entries = widget.options.entries.toList();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: TesseraSpace.s1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             l10n.webEngineOptions,
-            style: theme.textTheme.labelLarge,
+            style: TesseraTypography.titleSm(
+              color: theme.colorScheme.onSurface,
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: TesseraSpace.s1),
           Text(
             l10n.webEngineOptionsHint,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           if (entries.isEmpty)
             Text(
               '(none)',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: TesseraTypography.bodySm(
                 color: theme.colorScheme.outline,
               ),
             )
           else
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: TesseraSpace.s2,
+              runSpacing: TesseraSpace.s2,
               children: entries.map((e) {
                 return InputChip(
                   label: Text(
                     '${e.key}=${e.value}',
-                    style: const TextStyle(fontSize: 12),
+                    style: TesseraTypography.bodySm(),
                   ),
                   onDeleted: () {
                     final next = Map<String, String>.from(widget.options)
@@ -500,31 +563,35 @@ class _EngineOptionsEditorState extends State<_EngineOptionsEditor> {
                 );
               }).toList(),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: _newKeyCtrl,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'key',
                     isDense: true,
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: TesseraSpace.s2),
               Expanded(
                 child: TextField(
                   controller: _newValueCtrl,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'value',
                     isDense: true,
-                    border: OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(TesseraRadius.md),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: TesseraSpace.s2),
               FilledButton.icon(
                 onPressed: () {
                   final k = _newKeyCtrl.text.trim();
@@ -647,18 +714,20 @@ class _TestSearchEngineDialogState extends State<_TestSearchEngineDialog> {
           children: [
             Text(
               '${widget.engine.displayName} · ${widget.engine.endpoint}',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: TesseraTypography.bodySm(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TesseraSpace.s3),
             TextField(
               controller: _queryCtrl,
               autofocus: true,
               decoration: InputDecoration(
                 labelText: l10n.webTestSearchEngineQueryLabel,
                 hintText: l10n.webTestSearchEngineQueryHint,
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(TesseraRadius.md),
+                ),
                 isDense: true,
               ),
               textInputAction: TextInputAction.search,
@@ -667,7 +736,7 @@ class _TestSearchEngineDialogState extends State<_TestSearchEngineDialog> {
                 if (canRun) _run();
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TesseraSpace.s3),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
@@ -676,17 +745,19 @@ class _TestSearchEngineDialogState extends State<_TestSearchEngineDialog> {
                   children: [
                     if (_running)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: TesseraSpace.s4,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const SizedBox(
-                              width: 16,
-                              height: 16,
+                              width: TesseraSpace.s4,
+                              height: TesseraSpace.s4,
                               child:
                                   CircularProgressIndicator(strokeWidth: 2),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: TesseraSpace.s3 - 2),
                             Text(l10n.webTestSearchEngineRunning),
                           ],
                         ),
@@ -695,7 +766,10 @@ class _TestSearchEngineDialogState extends State<_TestSearchEngineDialog> {
                       _ErrorBox(message: _error!, l10n: l10n)
                     else if (_results != null)
                       _ResultsBox(
-                          results: _results!, l10n: l10n, theme: theme),
+                        results: _results!,
+                        l10n: l10n,
+                        theme: theme,
+                      ),
                   ],
                 ),
               ),
@@ -729,10 +803,10 @@ class _ErrorBox extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(TesseraSpace.s3 - 2),
       decoration: BoxDecoration(
         color: theme.colorScheme.errorContainer.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(TesseraRadius.sm - 4),
       ),
       child: SelectableText(
         l10n.webTestSearchEngineError(message),
@@ -757,7 +831,7 @@ class _ResultsBox extends StatelessWidget {
   Widget build(BuildContext context) {
     if (results.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
         child: Text(
           l10n.webTestSearchEngineEmpty,
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
@@ -773,20 +847,22 @@ class _ResultsBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.only(bottom: TesseraSpace.s1),
           child: Text(
             l10n.webTestSearchEngineResultsTitle(results.length),
-            style: theme.textTheme.titleSmall,
+            style: TesseraTypography.titleSm(
+              color: theme.colorScheme.onSurface,
+            ),
           ),
         ),
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 320),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(TesseraSpace.s2),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4),
+              color: theme.colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(TesseraRadius.sm - 4),
             ),
             child: SingleChildScrollView(
               child: SelectableText(

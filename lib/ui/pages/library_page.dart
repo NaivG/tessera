@@ -1,3 +1,10 @@
+// =============================================================================
+// LibraryPage · Tessera v1
+//
+// 资料库页面 — 展示所有已上传的媒体文件，支持预览和删除。
+// 设计稿：docs/zh/design-system.md §4 (library 行)
+// =============================================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +13,9 @@ import 'package:tessera/l10n/app_localizations.dart';
 
 import '../../models/media_attachment.dart';
 import '../../services/media_library.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/minimal_top_bar.dart';
 
 /// 资料库页面 — 展示所有已上传的媒体文件，支持预览和删除
 class LibraryPage extends StatefulWidget {
@@ -25,20 +35,36 @@ class _LibraryPageState extends State<LibraryPage> {
     final entries = _library.entries.toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.libraryAppBarTitle),
-        actions: [
-          if (entries.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep),
-              tooltip: AppLocalizations.of(context)!.libraryClearTooltip,
-              onPressed: _confirmClear,
+      body: SafeArea(
+        child: Column(
+          children: [
+            MinimalTopBar(
+              title: AppLocalizations.of(context)!.libraryAppBarTitle,
+              showBackButton: true,
+              actions: [
+                if (entries.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.delete_sweep),
+                    tooltip: AppLocalizations.of(context)!.libraryClearTooltip,
+                    onPressed: _confirmClear,
+                  ),
+              ],
             ),
-        ],
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: TesseraContainer.formMaxWidth,
+                  ),
+                  child: entries.isEmpty
+                      ? _buildEmptyState(theme)
+                      : _buildGridView(entries, theme, colorScheme),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      body: entries.isEmpty
-          ? _buildEmptyState(theme)
-          : _buildGridView(entries, theme, colorScheme),
     );
   }
 
@@ -52,17 +78,17 @@ class _LibraryPageState extends State<LibraryPage> {
             size: 64,
             color: theme.colorScheme.outline,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: TesseraSpace.s4),
           Text(
             AppLocalizations.of(context)!.libraryEmpty,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: TesseraTypography.titleSm(
               color: theme.colorScheme.outline,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TesseraSpace.s2),
           Text(
             AppLocalizations.of(context)!.libraryEmptySubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: TesseraTypography.bodySm(
               color: theme.colorScheme.outline,
             ),
           ),
@@ -84,11 +110,11 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (context, constraints) {
           final crossAxisCount = constraints.maxWidth > 600 ? 4 : 3;
           return GridView.builder(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(TesseraSpace.s3),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
+              crossAxisSpacing: TesseraSpace.s3,
+              mainAxisSpacing: TesseraSpace.s3,
               childAspectRatio: 0.85,
             ),
             itemCount: entries.length,
@@ -182,12 +208,12 @@ class _LibraryGridItem extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final att = entry.attachment;
 
-    return Card(
+    return Container(
       clipBehavior: Clip.antiAlias,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(TesseraRadius.md),
+        border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
@@ -199,13 +225,13 @@ class _LibraryGridItem extends StatelessWidget {
               // 缩略图区域
               Expanded(
                 child: Container(
-                  color: colorScheme.surfaceContainerHighest,
+                  color: colorScheme.surfaceContainerHigh,
                   child: _buildThumbnail(att, filePath, colorScheme),
                 ),
               ),
               // 文件名 + 信息
               Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(TesseraSpace.s2),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -214,17 +240,16 @@ class _LibraryGridItem extends StatelessWidget {
                       att.fileName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: TesseraTypography.bodySm(
+                        color: colorScheme.onSurface,
+                      ).copyWith(fontWeight: FontWeight.w500),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: TesseraSpace.s0 + 2),
                     Text(
                       _buildInfoText(att, context),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
+                      style: TesseraTypography.bodySm(
                         color: colorScheme.outline,
-                      ),
+                      ).copyWith(fontSize: 10),
                     ),
                   ],
                 ),
@@ -233,8 +258,8 @@ class _LibraryGridItem extends StatelessWidget {
           ),
           // 删除按钮
           Positioned(
-            top: 4,
-            right: 4,
+            top: TesseraSpace.s1,
+            right: TesseraSpace.s1,
             child: Material(
               color: colorScheme.surface.withValues(alpha: 0.9),
               shape: const CircleBorder(),
@@ -242,8 +267,12 @@ class _LibraryGridItem extends StatelessWidget {
                 customBorder: const CircleBorder(),
                 onTap: onDelete,
                 child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(Icons.close, size: 14, color: colorScheme.error),
+                  padding: const EdgeInsets.all(TesseraSpace.s1),
+                  child: Icon(
+                    Icons.close,
+                    size: 14,
+                    color: colorScheme.error,
+                  ),
                 ),
               ),
             ),
