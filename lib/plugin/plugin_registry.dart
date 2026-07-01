@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
 import '../core/core.dart';
 import 'lua_plugin_host.dart';
@@ -62,6 +62,12 @@ class PluginRegistry {
 
   /// 插件相对 id → 来源
   final Map<String, PluginOrigin> _pluginOrigins = {};
+
+  /// 「曾经作为 bundled 插件被安装过」的相对 id 集合。
+  ///
+  /// 卸载一个 bundled 来源的 installed 插件时,需要把 bundled 条目还回
+  /// `_allEntries`,用户才能再次在插件页看到它并重新 Install。
+  final Set<String> _originallyBundled = {};
 
   bool _scanned = false;
 
@@ -168,23 +174,41 @@ class PluginRegistry {
       final pluginRelId = _findRelativeId(pluginId);
       final origin = _pluginOrigins[pluginRelId] ?? PluginOrigin.bundled;
 
-      String script;
+      final String entryScript;
+      final List<({String name, String source})> helpers;
+      final String basePath;
       if (origin == PluginOrigin.installed) {
         // 从文件系统加载
         final entry = _allEntries[pluginRelId];
         if (entry == null) {
           throw Exception('插件 "$pluginRelId" 无路径信息');
         }
+        basePath = entry.directoryPath;
         final entryPath = '${entry.directoryPath}/${meta.entryPoint}';
-        script = await File(entryPath).readAsString();
+        entryScript = await File(entryPath).readAsString();
+        helpers = await _collectInstalledHelpers(
+          entry.directoryPath, meta.entryPoint);
       } else {
         // 从 assets 加载
-        script = await rootBundle.loadString(
-          'assets/plugins/$pluginRelId/${meta.entryPoint}',
+        final prefix = 'assets/plugins/$pluginRelId/';
+        basePath = prefix;
+        entryScript = await rootBundle.loadString(
+          '$prefix${meta.entryPoint}',
         );
+        helpers = await _collectBundledHelpers(prefix, meta.entryPoint);
       }
 
-      await host.loadString(script);
+      if (helpers.isNotEmpty) {
+        await host.loadPluginFromDirectory(
+          entryScript: entryScript,
+          entryName: meta.entryPoint,
+          helpers: helpers,
+          basePath: basePath,
+        );
+      } else {
+        // 单文件插件:不污染 pluginBasePath,保持 tessera_dir = ""
+        await host.loadString(entryScript);
+      }
 
       // 记录工具所有者
       for (final tool in host.toolDefinitions) {
@@ -192,11 +216,66 @@ class PluginRegistry {
       }
 
       _activeHosts[pluginId] = host;
-      debugPrint('[PluginRegistry] enabled plugin: ${meta.name}');
+      debugPrint(
+        '[PluginRegistry] enabled plugin: ${meta.name} '
+        '(${helpers.length} helper(s))',
+      );
       return true;
     } catch (e) {
       debugPrint('[PluginRegistry] failed to enable plugin "$pluginId": $e');
       return false;
+    }
+  }
+
+  /// 收集已安装插件目录下除入口外的其他 `.lua` 文件,按文件名升序。
+  Future<List<({String name, String source})>> _collectInstalledHelpers(
+    String dirPath,
+    String entryName,
+  ) async {
+    final dir = Directory(dirPath);
+    if (!await dir.exists()) return const [];
+    final result = <({String name, String source})>[];
+    await for (final entity in dir.list()) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      if (name == entryName) continue;
+      if (!name.endsWith('.lua')) continue;
+      if (name.startsWith('.')) continue; // 隐藏文件
+      result.add((name: name, source: await entity.readAsString()));
+    }
+    result.sort((a, b) => a.name.compareTo(b.name));
+    return result;
+  }
+
+  /// 收集捆版插件同 prefix 下的其他 `.lua` 资源,按文件名升序。
+  ///
+  /// 通过 [AssetManifest.json] 枚举:Flutter 资源系统在打包时会把所有声明
+  /// 过的资源写进这个清单,据此反查 plugin 目录下其他 `.lua` 即可。
+  Future<List<({String name, String source})>> _collectBundledHelpers(
+    String prefix,
+    String entryName,
+  ) async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final result = <({String name, String source})>[];
+      // listAssets() 形如 ["assets/plugins/foo/main.lua", ...]
+      for (final assetPath in manifest.listAssets()) {
+        if (!assetPath.startsWith(prefix)) continue;
+        final tail = assetPath.substring(prefix.length);
+        if (tail.isEmpty || tail.contains('/')) continue; // 同级文件
+        if (tail == entryName) continue;
+        if (!tail.endsWith('.lua')) continue;
+        if (tail.startsWith('.')) continue;
+        result.add((
+          name: tail,
+          source: await rootBundle.loadString(assetPath),
+        ));
+      }
+      result.sort((a, b) => a.name.compareTo(b.name));
+      return result;
+    } catch (e) {
+      debugPrint('[PluginRegistry] AssetManifest not available: $e');
+      return const [];
     }
   }
 
@@ -218,11 +297,17 @@ class PluginRegistry {
     debugPrint('[PluginRegistry] disabled plugin: $pluginId');
   }
 
-  /// 启用所有已发现的插件。
+  /// 启用所有已安装（`documents/plugins/`）的插件。
+  ///
+  /// **Bundled 插件（`assets/plugins/`）不会自动启用**——它们是只读资源，
+  /// 必须在插件页手动点 Install 走 [installFromAssets] 复制到
+  /// `documents/plugins/` 之后才会出现在 installed 列表里被启用。
   Future<void> enableAll() async {
     await scanAll();
-    for (final id in _allMetadata.keys) {
-      await enable(id);
+    for (final entry in _allEntries.values) {
+      if (entry.origin == PluginOrigin.installed) {
+        await enable(entry.metadata.id);
+      }
     }
   }
 
@@ -285,11 +370,17 @@ class PluginRegistry {
     _allEntries[entry.relativeId] = entry;
     _allMetadata[entry.metadata.id] = entry.metadata;
     _pluginOrigins[entry.relativeId] = PluginOrigin.installed;
+    // 标记原始来源是 bundled,卸载时可恢复 bundled 条目
+    _originallyBundled.add(entry.relativeId);
 
     return entry;
   }
 
   /// 卸载插件
+  ///
+  /// 如果该插件原本来自 bundled(`assets/plugins/`),卸载完成后会从
+  /// `assets/plugins/<id>/plugin.json` 重建 bundled 条目,让用户能在
+  /// 插件页重新看到它并再次 Install。
   Future<void> uninstallPlugin(String pluginRelativeId) async {
     // 如果插件已启用，先禁用
     final entry = _allEntries[pluginRelativeId];
@@ -306,6 +397,20 @@ class PluginRegistry {
     if (removedEntry != null) {
       _allMetadata.remove(removedEntry.metadata.id);
       _pluginOrigins.remove(pluginRelativeId);
+    }
+    final wasOriginallyBundled = _originallyBundled.remove(pluginRelativeId);
+
+    // 原本是 bundled 的插件:从 assets 重建 bundled 条目,允许重新 Install
+    if (wasOriginallyBundled) {
+      final bundled = await manager.scanBundled();
+      for (final e in bundled) {
+        if (e.relativeId == pluginRelativeId) {
+          _allEntries[e.relativeId] = e;
+          _allMetadata[e.metadata.id] = e.metadata;
+          _pluginOrigins[e.relativeId] = PluginOrigin.bundled;
+          break;
+        }
+      }
     }
   }
 
@@ -428,6 +533,7 @@ class PluginRegistry {
     _allEntries.clear();
     _toolOwners.clear();
     _pluginOrigins.clear();
+    _originallyBundled.clear();
     _scanned = false;
   }
 }

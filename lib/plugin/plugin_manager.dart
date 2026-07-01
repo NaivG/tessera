@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -247,8 +247,10 @@ class PluginManager {
 
   /// 从 assets 复制捆版插件到 documents/plugins/ 下。
   ///
-  /// 由于 assets 文件无法用 File API 直接复制，此方法通过读取 asset 内容
-  /// 再写入目标文件实现「安装」。
+  /// 由于 assets 文件无法用 File API 直接复制,此方法通过 [AssetManifest]
+  /// 枚举 `assets/plugins/<id>/` 下所有声明过的资源(覆盖 plugin.json /
+  /// 入口脚本 / helper `.lua` / icon / README / 子目录等),逐一写入目标
+  /// 目录。这样多文件插件也能完整安装。
   Future<PluginEntry> installFromAssets(String assetPluginId) async {
     if (!_initialized || _pluginsDirPath == null) {
       throw Exception('PluginManager 未初始化');
@@ -273,30 +275,19 @@ class PluginManager {
     await Directory(targetPath).create(recursive: true);
 
     try {
-      // 4. 读取 assets 中的文件列表并复制
-      //    由于 Flutter assets 不支持枚举目录文件，我们已知结构：
-      //    plugin.json + entryPoint
-      final entryPoint = meta.entryPoint;
-      await _copyAssetToFile(
-        'assets/plugins/$assetPluginId/plugin.json',
-        p.join(targetPath, 'plugin.json'),
-      );
-      if (entryPoint.isNotEmpty) {
-        await _copyAssetToFile(
-          'assets/plugins/$assetPluginId/$entryPoint',
-          p.join(targetPath, entryPoint),
-        );
-      }
-      // 尝试复制可能的额外文件
-      for (final extra in ['icon.png', 'README.md', 'config.json']) {
-        try {
-          await _copyAssetToFile(
-            'assets/plugins/$assetPluginId/$extra',
-            p.join(targetPath, extra),
-          );
-        } catch (_) {
-          // 可选文件，忽略
+      // 4. 用 AssetManifest 枚举插件目录下所有资源,保持相对路径写入
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final prefix = 'assets/plugins/$assetPluginId/';
+      for (final assetPath in manifest.listAssets()) {
+        if (!assetPath.startsWith(prefix)) continue;
+        final relPath = assetPath.substring(prefix.length);
+        if (relPath.isEmpty || relPath.startsWith('.')) continue;
+        final targetFilePath = p.join(targetPath, relPath);
+        final parentDir = Directory(p.dirname(targetFilePath));
+        if (!await parentDir.exists()) {
+          await parentDir.create(recursive: true);
         }
+        await _copyAssetToFile(assetPath, targetFilePath);
       }
     } catch (e) {
       // 清理
@@ -305,7 +296,9 @@ class PluginManager {
     }
 
     final installedMeta = await _loadPluginJsonFromDir(targetPath);
-    debugPrint('[PluginManager] 插件已从 assets 安装: ${installedMeta.name}');
+    debugPrint(
+      '[PluginManager] 插件已从 assets 安装: ${installedMeta.name} ($targetPath)',
+    );
     return PluginEntry(
       metadata: installedMeta,
       origin: PluginOrigin.installed,

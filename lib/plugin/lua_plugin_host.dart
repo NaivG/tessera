@@ -74,6 +74,11 @@ class LuaPluginHost {
 
   PluginMetadata? metadata;
 
+  /// 插件所在目录的绝对路径(installed)或 asset 根路径前缀(bundled)。
+  /// 由 [loadPluginFromDirectory] 写入，注入到 Lua 全局 `tessera_dir`。
+  /// 单文件 `loadString` 模式下保持 `null`，全局为 `""`。
+  String? pluginBasePath;
+
   late final LuaState _state;
   bool _initialized = false;
 
@@ -128,6 +133,12 @@ class LuaPluginHost {
     _state.setField(-2, 'log');
 
     _state.setGlobal('tessera');
+
+    // 全局字符串: 插件所在目录的绝对路径 / asset 根路径前缀。
+    // 由 [loadPluginFromDirectory] 在加载脚本前更新;
+    // 单文件 [loadString] 模式下保持空串。
+    _state.pushString(pluginBasePath ?? '');
+    _state.setGlobal('tessera_dir');
   }
 
   // ---------------------------------------------------------------------------
@@ -152,6 +163,124 @@ class LuaPluginHost {
       _state.pop(1);
       throw Exception('[$pluginId] Lua runtime error: $err');
     }
+  }
+
+  /// 把一段 Lua 脚本编译进 `package.preload[modName]`,但不立即执行。
+  ///
+  /// 这是标准 Lua 5.3 的 `require` 工作流:
+  /// 1. `package.preload[modName]` 持有一个 loader 函数(我们这里的 chunk)
+  /// 2. 主入口脚本里 `require("modName")` 第一次调用时,luax 的 `_pkgRequire`
+  ///    拿到这个 loader,执行它,把返回值缓存到 `package.loaded[modName]`
+  /// 3. 后续 `require("modName")` 命中缓存
+  ///
+  /// 这样 helper 模块的符号 **不会** 出现在 `_G` 里——`calc.lua` 不再被
+  /// 强行写成一个全局 `calc`,主入口必须显式 `local calc = require("calc")`,
+  /// 自然隔离作用域,符合 Lua 模块惯例。
+  ///
+  /// 副作用:helper 里 `return M` 之前的代码(包括顶层 print / 状态初始化)
+  /// **只在第一次 require 时跑一次**——这就是 Lua 标准 `require` 的 lazy
+  /// 语义,意味着未引用的 helper 不会产生副作用。
+  void _preloadIntoPackage(String modName, String source) {
+    // 编译 — 编译后的 chunk 留在栈顶
+    // 注:luax 的 `loadString` 在语法错误时直接抛 Dart Exception(不会
+    // 返回非 luaOk 状态),所以这里要 try/catch 包一下并把 pluginId 拼进
+    // 错误文案,排错时能立刻定位到是哪个插件的哪个 helper 出了问题。
+    try {
+      final status = _state.loadString(source);
+      if (status != ThreadStatus.luaOk) {
+        final err = _state.toStr(-1) ?? 'load error';
+        _state.pop(1);
+        throw Exception(
+          '[$pluginId] module "$modName" syntax error: $err');
+      }
+    } catch (e) {
+      // 已经是带 pluginId 的 Exception 直接抛;否则包一层
+      if (e is Exception && e.toString().contains('[$pluginId]')) rethrow;
+      throw Exception(
+        '[$pluginId] module "$modName" syntax error: $e',
+      );
+    }
+    // 栈: [chunk]
+    // 写入 package.preload[modName] = chunk
+    _state.getGlobal('package');
+    _state.getField(-1, 'preload');
+    _state.pushValue(-3); // 把 chunk 复制到栈顶
+    _state.setField(-2, modName);
+    _state.pop(2); // pop preload, package
+  }
+
+  /// 把 `basePath` 追加到 `package.path`,让 `require("lib.calc")` 之类的
+  /// 点分路径能在子目录里找 `.lua` 文件。
+  ///
+  /// 仅当 `basePath` 是真实文件系统路径时才生效:asset 前缀 `assets/...`
+  /// 跳过,因为 web / asset-only 平台上 `PlatformServices.supportsFileSystem`
+  /// 为 `false`,luax 的 `_luaSearcher` 会抛 "file system not supported"——
+  /// 对捆版插件来说这个错误会非常迷惑,直接走 "module not found" 更清楚。
+  /// 捆版插件的 helper 必须通过上面的 [_preloadIntoPackage] 暴露。
+  void _extendPackagePath(String basePath) {
+    if (basePath.startsWith('assets/')) return;
+
+    _state.getGlobal('package');
+    _state.getField(-1, 'path');
+    final current = _state.toStr(-1) ?? '';
+    _state.pop(1);
+    // `?` 是 luax 的 path_mark,`.` 在搜索时默认替换为 dirSep,所以
+    // `require("lib.calc")` 在 Windows 上找 basePath\lib\calc.lua,
+    // 在 Unix 上找 basePath/lib/calc.lua,跨平台一致。
+    final addition = '$basePath/?.lua;$basePath/?/init.lua';
+    final next = current.isEmpty ? addition : '$current;$addition';
+    _state.pushString(next);
+    _state.setField(-2, 'path');
+    _state.pop(1); // pop package
+  }
+
+  /// 从插件目录加载入口脚本，并把同目录的 helper `.lua` 文件按文件名升序
+  /// 注册到 `package.preload`,主入口用标准的 `require("modName")` 取回。
+  ///
+  /// 多文件插件的标准写法:
+  /// ```lua
+  /// -- calc.lua
+  /// local M = {}
+  /// function M.add(a, b) return a + b end
+  /// return M
+  ///
+  /// -- main.lua
+  /// local calc = require("calc")             -- 同目录,preload 命中
+  /// local types = require("lib.types")       -- 子目录,package.path 命中
+  /// ```
+  ///
+  /// [entryScript] — `main.lua` 全文（已由调用方读取）
+  /// [entryName]   — 入口脚本文件名，例如 `"main.lua"`
+  /// [helpers]     — 同目录下其他 `.lua` 文件内容，按文件名升序：
+  ///   `[{ name: "calc.lua", source: "..." }, ...]`
+  /// [basePath]    — 插件所在目录的可读路径，会写入 [pluginBasePath] 并暴露
+  ///   为 Lua 全局 `tessera_dir`(用于插件自行拼绝对路径)。
+  Future<void> loadPluginFromDirectory({
+    required String entryScript,
+    required String entryName,
+    required List<({String name, String source})> helpers,
+    required String basePath,
+  }) async {
+    if (!_initialized) return;
+
+    pluginBasePath = basePath;
+    // 同步把 tessera_dir 改成最新值(覆盖 _setupBridge 里的初值 "")
+    _state.pushString(basePath);
+    _state.setGlobal('tessera_dir');
+
+    // 已安装插件(真实目录):扩展 package.path,让 require 能跨子目录找文件
+    _extendPackagePath(basePath);
+
+    // helpers:全部以 preload 方式注册,不立即执行
+    for (final h in helpers) {
+      final modName = h.name.endsWith('.lua')
+          ? h.name.substring(0, h.name.length - 4)
+          : h.name;
+      _preloadIntoPackage(modName, h.source);
+    }
+
+    // 入口脚本
+    await loadString(entryScript);
   }
 
   // ---------------------------------------------------------------------------

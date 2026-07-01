@@ -91,6 +91,60 @@ tessera.register_tool({
 
 随后，`PluginRegistry.buildSkillBlocks()` 会把所有已注册技能的 `name` + `description` 拼成一个**紧凑目录**注入到系统提示中。完整的 per-skill / per-tool schema 不会随 prompt 一起发送 —— LLM 通过 `discover` 工具获取轻量摘要，`ToolCallValidator` 会在 LLM 调用参数错误时把完整 schema 返回给模型（参见 [发现系统](discover-system.md)）。
 
+## 多文件插件
+
+对稍大一点的插件，把辅助模块放到和 `main.lua` 同级（或子目录）的位置，通过标准 Lua 5.3 `require()` 加载。每个插件的 `_G` 因此保持干净，跨插件也不会冲突。
+
+目录约定：
+
+```
+my_plugin/
+├── plugin.json
+├── main.lua          # entryPoint
+├── calc.lua          # helper,require("calc") 命中
+├── latex.lua         # helper,require("latex") 命中
+└── lib/
+    └── types.lua     # 子目录 helper,require("lib.types") 命中(仅已安装)
+```
+
+`LuaPluginHost.loadPluginFromDirectory` 里实现的模块加载规则：
+
+- 插件目录下所有 helper（按文件名升序）会被编译并注册到 `package.preload[<modname>]`。**编译时不执行** —— 只有 `require()` 时才跑（lazy 加载）。
+- 对**已安装**插件（真实文件系统路径），宿主会把 `<base>/?.lua;<base>/?/init.lua` 追加到 `package.path`，于是 `require("lib.types")` 能解析为 `<base>/lib/types.lua`。跨平台的 `.` → `dirSep` 转换由 luax 的 `_luaSearcher` 完成。
+- 对**捆版**插件（asset 前缀 `assets/...`），`package.path` 故意不动 —— Flutter asset 包在 web/Android/iOS 上不是文件系统，luax 的 `_luaSearcher` 会抛 "file system not supported" 这种容易误导的错误。捆版 helper 必须走 `package.preload`（即放在插件目录顶级 .lua 文件）；子目录分级只对已安装插件生效。
+
+推荐写法（**唯一**受支持的多文件模式）：
+
+```lua
+-- calc.lua (helper)
+local M = {}
+function M.add(a, b) return a + b end
+function M.mul(a, b) return a * b end
+return M
+
+-- main.lua (入口)
+local calc  = require("calc")        -- 同目录,package.preload 命中
+local types = require("lib.types")  -- 子目录,package.path 命中(仅已安装)
+
+tessera.register_tool({
+  name = "calc_add",
+  description = "两数相加",
+  parameters = {
+    a = { type = "number", required = true },
+    b = { type = "number", required = true },
+  },
+  handler = function(args)
+    return tostring(calc.add(tonumber(args.a), tonumber(args.b)))
+  end,
+})
+```
+
+几个值得知道的语义：
+
+- `package.preload[modname]` 持的是 helper 源文件**编译后的 chunk**。`require()` 用 modname 作为第一个参数调用它（可以忽略），返回的值被 Lua 缓存到 `package.loaded[modname]`。后续 `require()` 命中缓存。
+- helper 顶层代码（`return M` 之前的部分）**只在第一次 require 时跑一次**。插件作者天然拿到 lazy 初始化 —— 某个 helper 没有被 `require()` 的话，它的副作用就不会发生。
+- 因为走的是 chunk 加载（不是文件加载），错误信息仍用默认的 `[string "..."]` chunk 名。错误里显示真实文件名是 luax 的未来功能。
+
 ## 生命周期
 
 [`PluginRegistry`](../../lib/plugin/plugin_registry.dart) 是一个单例，统一管理插件状态。典型启动流程（在 `ChatNotifier.init()` 中调用）：
@@ -98,26 +152,35 @@ tessera.register_tool({
 ```dart
 final registry = PluginRegistry();
 await registry.scanAll();          // 扫描捆版 + 已安装
-await registry.enableAll();        // 为每个启用的插件创建 LuaState
+await registry.enableAll();        // 只启用 installed 插件
 registry.registerTo(toolRegistry); // 把 TOOL 暴露给 LLM
 ```
+
+> **Bundled 插件不会自动加载**。`enableAll()` 会跳过 `PluginOrigin.bundled` 的条目，bundled 插件必须在插件页手动点 Install 走 [installFromAssets](#bundled-插件的手动安装) 复制到 `documents/plugins/`，然后才能被启用。
 
 内部步骤：
 
 1. **`scanAll()`** 调用 `PluginManager.scanBundled()`（读取 [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) 这个白名单）和 `PluginManager.scanInstalled()`（枚举 `getApplicationDocumentsDirectory()/plugins/` 目录）。
-2. **`enable(id)`** 为指定插件创建 `LuaPluginHost`，运行该插件的 Lua 启动序列（参见[Lua 运行时](#lua-运行时)），加载入口脚本，并以 `pluginId` 为 key 缓存宿主。
-3. **`registerTo(toolRegistry)`** 遍历每个宿主的 `toolDefinitions`，把 `callTool` 绑为分发器；`unregisterFrom` 负责清理。单插件的开关、卸载、ZIP 安装都走同一个 `PluginRegistry`。
+2. **`enableAll()`** 只对 `PluginOrigin.installed` 的插件调 `enable(id)`——bundled 插件不进入 `_activeHosts`，其工具不会出现在 `ToolRegistry` 里。
+3. **`enable(id)`** 为指定插件创建 `LuaPluginHost`，运行该插件的 Lua 启动序列（参见[Lua 运行时](#lua-运行时)），加载入口脚本，并以 `pluginId` 为 key 缓存宿主。
+4. **`registerTo(toolRegistry)`** 遍历每个宿主的 `toolDefinitions`，把 `callTool` 绑为分发器；`unregisterFrom` 负责清理。单插件的开关、卸载、ZIP 安装都走同一个 `PluginRegistry`。
 
 ## 发现与安装
 
 Tessera 区分两种插件来源（`PluginOrigin`）：
 
-- **Bundled（捆版）** —— 通过 [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) 中的 id 白名单显式列出。启动时注册表从 asset bundle 读取每个目录的 `plugin.json`，并把入口脚本 + 资源在首次运行时复制到一个临时目录。
-- **Installed（已安装）** —— 从 `.plugin` ZIP 解压到 `getApplicationDocumentsDirectory()/plugins/<sanitized_id>/`。Sanitize 后的 id 会把 `.` 和 `-` 替换为 `_`。
+- **Bundled（捆版）** —— 通过 [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) 中的 id 白名单显式列出。注册表从 asset bundle 读取每个目录的 `plugin.json` 用来**陈列在插件页**，但**不会**自动加载；需要用户主动 Install。
+- **Installed（已安装）** —— 从 `.plugin` ZIP 解压，或从 bundled 走 `installFromAssets` 复制，得到 `getApplicationDocumentsDirectory()/plugins/<sanitized_id>/`。Sanitize 后的 id 会把 `.` 和 `-` 替换为 `_`。只有 installed 插件会被 `enableAll()` 启用。
 
-### `.plugin` 分发格式
+### Bundled 插件的手动安装
 
-`.plugin` 文件就是一个普通 ZIP，根目录（或单层嵌套子目录）下包含 `plugin.json` 和入口 Lua 脚本，以及可选的 `icon.png` / `README.md` / `config.json` 等资源。`lib/plugin/plugin_manager.dart` 中的 ZIP 安装路径（`previewZip` → `installFromTemp`）会自动寻找位于 ZIP 根目录或单层子目录中的 `plugin.json`。
+插件页面的「捆绑插件源」区域列出所有 bundled 插件，每张卡只有 Install 按钮，没有启用/禁用开关。点 Install 会触发 `PluginRegistry.installFromAssets(assetPluginId)`：
+
+1. `PluginManager.installFromAssets` 用 `AssetManifest` 枚举 `assets/plugins/<id>/` 下所有声明过的资源（plugin.json / 入口脚本 / helper `.lua` / 子目录 / icon / README），按相对路径写入 `documents/plugins/<sanitized_id>/`。
+2. 注册表把该插件从 bundled 切换为 installed，更新 `_pluginOrigins`，并把 relativeId 加入 `_originallyBundled`，方便后续卸载时把 bundled 条目还回去。
+3. 自动 `enable` 新安装的插件。
+
+卸载一个曾经过 bundled 路径安装的插件时，`uninstallPlugin` 会从 `assets/plugins/<id>/plugin.json` 重建 bundled 条目并放回 `_allEntries`，用户可以在插件页再次看到并重新 Install。
 
 Tessera 提供了一个官方打包 CLI: [`plugins/pack_plugin.py`](../../plugins/pack_plugin.py)
 
@@ -162,10 +225,11 @@ python plugins/pack_plugin.py pack plugins/my_plugin --skip-lua-check
 
 ### 方式 A —— Bundled（随应用发布）
 
-1. 创建 `assets/plugins/<dir>/plugin.json` 与 `<dir>/main.lua`。
+1. 创建 `assets/plugins/<dir>/plugin.json` 与 `<dir>/main.lua`（以及可选的 helper / 资源）。
 2. 把 id 加入 [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json)（例如 `["example_hello", "my_plugin"]`）。
-3. 在 [`pubspec.yaml`](../../pubspec.yaml) 的 `flutter: assets:` 块中注册这两个文件，然后执行 `flutter pub get`。
-4. 重新构建应用；新插件就会出现在插件页面的"Bundled"区域。
+3. 在 [`pubspec.yaml`](../../pubspec.yaml) 的 `flutter: assets:` 块中注册这些文件，然后执行 `flutter pub get`。
+4. 重新构建应用；新插件会出现在插件页面的「Bundled Sources」区域。
+5. **插件默认不加载**——用户需要在该卡片点 Install，把插件复制到 `documents/plugins/`，之后才会出现在 Installed 列表并被启用。
 
 ### 方式 B —— 用户可安装的 `.plugin` 包
 

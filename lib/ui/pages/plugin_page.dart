@@ -57,9 +57,12 @@ class _PluginPageState extends ConsumerState<PluginPage> {
 
     try {
       await _registry.scanAll();
-      // 启用已有插件确保状态刷新
-      for (final id in _registry.allPlugins.map((p) => p.id)) {
-        await _registry.enable(id);
+      // 启用已安装插件确保状态刷新；bundled 插件需要用户先点 Install
+      // 才会出现在 installed 列表里,这里不主动 enable。
+      for (final entry in _registry.allEntries) {
+        if (entry.origin == PluginOrigin.installed) {
+          await _registry.enable(entry.metadata.id);
+        }
       }
 
       setState(() {

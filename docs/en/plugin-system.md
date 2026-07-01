@@ -91,6 +91,60 @@ A `handler` is just a Lua function: it receives the LLM's argument map as a Lua 
 
 `PluginRegistry.buildSkillBlocks()` then concatenates every registered skill's `name` + `description` into a compact catalog that's injected into the system prompt. The full per-skill / per-tool schemas are **not** sent in the prompt — the LLM calls the `discover` tool to get lightweight summaries, and `ToolCallValidator` returns the full schema when the LLM's call is malformed (see [Discover System](discover-system.md)).
 
+## Multi-file Plugins
+
+For non-trivial plugins, put helper modules in the plugin folder alongside `main.lua`. They are loaded via standard Lua 5.3 `require()`, so collisions don't happen across plugins.
+
+Helper layout:
+
+```
+my_plugin/
+├── plugin.json
+├── main.lua          # entryPoint
+├── calc.lua          # helper, becomes require("calc")
+├── latex.lua         # helper, becomes require("latex")
+└── lib/
+    └── types.lua     # subdir helper, becomes require("lib.types")
+```
+
+Module loading rules implemented in [`LuaPluginHost.loadPluginFromDirectory`](../../lib/plugin/lua_plugin_host.dart):
+
+- All helpers in the plugin folder (sorted by filename) are compiled and registered into `package.preload[<modname>]`. They do **not** execute at preload time — they execute lazily, only when something `require()`s them.
+- For **installed** plugins (real filesystem path), the host also extends `package.path` with `<base>/?.lua;<base>/?/init.lua`, so `require("lib.types")` resolves to `<base>/lib/types.lua`. The cross-platform `.` → `dirSep` translation is handled by luax's `_luaSearcher`.
+- For **bundled** plugins (asset path prefix `assets/...`), `package.path` is deliberately left alone — Flutter's asset bundle isn't a filesystem on web/Android/iOS, and luax's `_luaSearcher` would otherwise emit a confusing "file system not supported" error. Bundled helpers must go in `package.preload` (i.e. be a top-level helper file in the plugin folder). Recursive subdirs for bundled plugins require the source to be flattened into a top-level file.
+
+Authoring pattern (this is the *only* supported multi-file pattern):
+
+```lua
+-- calc.lua (helper)
+local M = {}
+function M.add(a, b) return a + b end
+function M.mul(a, b) return a * b end
+return M
+
+-- main.lua (entry point)
+local calc = require("calc")          -- same-folder, package.preload hit
+local types = require("lib.types")    -- subdir, package.path hit (installed only)
+
+tessera.register_tool({
+  name = "calc_add",
+  description = "Add two numbers",
+  parameters = {
+    a = { type = "number", required = true },
+    b = { type = "number", required = true },
+  },
+  handler = function(args)
+    return tostring(calc.add(tonumber(args.a), tonumber(args.b)))
+  end,
+})
+```
+
+Semantics worth knowing:
+
+- The chunk inside `package.preload[modname]` is *the compiled source* of the helper. `require()` calls it with the modname as the first arg (you can ignore it), and Lua caches the returned value in `package.loaded[modname]`. Subsequent `require()` calls hit the cache.
+- A helper's top-level code (anything before `return M`) runs **once, on first require**. Plugin authors get lazy initialization for free: skip a `require()` and that helper's side effects never happen.
+- Because the script is chunk-loaded (not file-loaded), error messages still use the default `[string "..."]` chunk name. Real filenames in errors are a future luax feature.
+
 ## Lifecycle
 
 [`PluginRegistry`](../../lib/plugin/plugin_registry.dart) is a singleton that owns plugin state. The typical startup flow, called from `ChatNotifier.init()`:
@@ -98,22 +152,35 @@ A `handler` is just a Lua function: it receives the LLM's argument map as a Lua 
 ```dart
 final registry = PluginRegistry();
 await registry.scanAll();          // Discover bundled + installed
-await registry.enableAll();        // Spin up a LuaState per enabled plugin
+await registry.enableAll();        // Enable installed plugins only
 registry.registerTo(toolRegistry); // Expose TOOLs to the LLM
 ```
+
+> **Bundled plugins are NOT loaded by default.** `enableAll()` skips entries with `PluginOrigin.bundled`. To use a bundled plugin, the user must open the Plugins page, click **Install** on the bundled card, and let `installFromAssets` copy it into `documents/plugins/`.
 
 Internally:
 
 1. **`scanAll()`** calls `PluginManager.scanBundled()` (reads `assets/plugins/plugins_index.json` as an allowlist) and `PluginManager.scanInstalled()` (lists `getApplicationDocumentsDirectory()/plugins/`).
-2. **`enable(id)`** creates a `LuaPluginHost`, runs the per-plugin Lua startup sequence (see [Lua Runtime](#lua-runtime)), loads the entry-point script, and caches the host keyed by `pluginId`.
-3. **`registerTo(toolRegistry)`** iterates each host's `toolDefinitions` and wires `callTool` as the dispatcher; `unregisterFrom` cleans up. Per-plugin toggles, uninstall, and ZIP install all go through the same `PluginRegistry`.
+2. **`enableAll()`** only calls `enable(id)` for entries whose `PluginOrigin == installed`. Bundled entries stay in `_allEntries` for display in the UI but never enter `_activeHosts` and their tools never reach the `ToolRegistry`.
+3. **`enable(id)`** creates a `LuaPluginHost`, runs the per-plugin Lua startup sequence (see [Lua Runtime](#lua-runtime)), loads the entry-point script, and caches the host keyed by `pluginId`.
+4. **`registerTo(toolRegistry)`** iterates each host's `toolDefinitions` and wires `callTool` as the dispatcher; `unregisterFrom` cleans up. Per-plugin toggles, uninstall, and ZIP install all go through the same `PluginRegistry`.
 
 ## Discovery & Installation
 
 Tessera distinguishes two plugin origins (`PluginOrigin`):
 
-- **Bundled** — listed by name in [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) (an explicit allowlist). On startup the registry reads each folder's `plugin.json` from the asset bundle and copies the entry script + assets to a staging directory on first run.
-- **Installed** — extracted from `.plugin` ZIPs into `getApplicationDocumentsDirectory()/plugins/<sanitized_id>/`. The sanitized id replaces `.` and `-` with `_`.
+- **Bundled** — listed by name in [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) (an explicit allowlist). The registry reads each folder's `plugin.json` from the asset bundle **only to list the plugin in the UI**; the plugin is not loaded until the user explicitly installs it.
+- **Installed** — extracted from `.plugin` ZIPs, or copied from bundled via `installFromAssets`, into `getApplicationDocumentsDirectory()/plugins/<sanitized_id>/`. The sanitized id replaces `.` and `-` with `_`. Only installed plugins are enabled by `enableAll()`.
+
+### Installing a bundled plugin
+
+The Plugins page's "Bundled Sources" section lists every bundled plugin as a card with an Install button (no enable/disable switch). Clicking Install invokes `PluginRegistry.installFromAssets(assetPluginId)`:
+
+1. `PluginManager.installFromAssets` uses `AssetManifest` to enumerate every resource declared under `assets/plugins/<id>/` (plugin.json, entry script, helper `.lua` files, subdirectories, icon, README, etc.) and writes them to `documents/plugins/<sanitized_id>/` preserving the relative path.
+2. The registry flips the plugin's `PluginOrigin` from `bundled` to `installed`, updates `_pluginOrigins`, and records the relativeId in `_originallyBundled` so the bundled entry can be restored on uninstall.
+3. The newly installed plugin is `enable`d automatically.
+
+When uninstalling a plugin that was originally bundled, `uninstallPlugin` rebuilds the bundled entry from `assets/plugins/<id>/plugin.json` and re-inserts it into `_allEntries` so the user can see and re-install it from the Plugins page.
 
 ### `.plugin` distribution format
 
@@ -167,10 +234,11 @@ them as plain Lua functions without any extra setup.
 
 ### Option A — Bundled (ships with the app)
 
-1. Create `assets/plugins/<dir>/plugin.json` and `<dir>/main.lua`.
+1. Create `assets/plugins/<dir>/plugin.json` and `<dir>/main.lua` (plus any helpers / resources).
 2. Add the id to [`assets/plugins/plugins_index.json`](../../assets/plugins/plugins_index.json) (e.g. `["example_hello", "my_plugin"]`).
-3. Add both files to the `flutter: assets:` block in [`pubspec.yaml`](../../pubspec.yaml) and run `flutter pub get`.
-4. Rebuild; the new plugin will appear under "Bundled" in the Plugins page.
+3. Add the files to the `flutter: assets:` block in [`pubspec.yaml`](../../pubspec.yaml) and run `flutter pub get`.
+4. Rebuild; the new plugin will appear in the "Bundled Sources" section of the Plugins page.
+5. **Bundled plugins are not loaded by default.** The user must click **Install** on the card to copy the plugin into `documents/plugins/`, after which it moves to the Installed list and becomes enabled.
 
 ### Option B — User-installable `.plugin` package
 
