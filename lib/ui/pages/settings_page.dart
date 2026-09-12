@@ -10,10 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tessera/l10n/app_localizations.dart';
 import 'package:tessera/l10n/app_localizations_en.dart';
 import 'package:tessera/l10n/app_localizations_zh.dart';
+import 'package:tessera/l10n/execution_approach_localization.dart';
+import 'package:tessera/l10n/response_style_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/llm_provider_config.dart';
 import '../../models/model_info.dart';
+import '../../models/response_approach.dart';
+import '../../models/response_style.dart';
 import '../../providers/providers.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
@@ -86,9 +90,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -141,9 +143,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         subtitle: Text(l10n.settingsModelAssignmentSubtitle),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -164,8 +164,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.settingsStreamEnabled),
                         subtitle: Text(l10n.settingsStreamEnabledSubtitle),
                         value: state.streamEnabled,
-                        onChanged: (v) =>
-                            ref.read(settingsProvider.notifier).setStreamEnabled(v),
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setStreamEnabled(v),
                         secondary: Icon(
                           Icons.stream_outlined,
                           color: theme.colorScheme.primary,
@@ -175,8 +176,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.settingsDeepThinking),
                         subtitle: Text(l10n.settingsDeepThinkingSubtitle),
                         value: state.deepThinkingEnabled,
-                        onChanged: (v) =>
-                            ref.read(settingsProvider.notifier).setDeepThinkingEnabled(v),
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setDeepThinkingEnabled(v),
                         secondary: Icon(
                           Icons.psychology_outlined,
                           color: theme.colorScheme.primary,
@@ -192,8 +194,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.settingsTtsEnabled),
                         subtitle: Text(l10n.settingsTtsEnabledSubtitle),
                         value: state.ttsEnabled,
-                        onChanged: (v) =>
-                            ref.read(settingsProvider.notifier).setTtsEnabled(v),
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setTtsEnabled(v),
                         secondary: Icon(
                           Icons.volume_up_outlined,
                           color: theme.colorScheme.primary,
@@ -203,8 +206,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.settingsSttEnabled),
                         subtitle: Text(l10n.settingsSttEnabledSubtitle),
                         value: state.sttEnabled,
-                        onChanged: (v) =>
-                            ref.read(settingsProvider.notifier).setSttEnabled(v),
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setSttEnabled(v),
                         secondary: Icon(
                           Icons.keyboard_voice_outlined,
                           color: theme.colorScheme.primary,
@@ -241,6 +245,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                       const SizedBox(height: TesseraSpace.s2),
+                      _buildStyleTile(theme, state),
+                      const SizedBox(height: TesseraSpace.s2),
+                      _buildApproachTile(theme, state),
+                      const SizedBox(height: TesseraSpace.s2),
                       _buildCustomPromptTile(theme, state),
 
                       const SizedBox(height: TesseraSpace.s6),
@@ -257,9 +265,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         subtitle: Text(l10n.settingsWebToolsSubtitle),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -317,9 +323,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.pluginAppBarTitle),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -336,9 +340,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         subtitle: Text(l10n.mcpShortcut),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -359,9 +361,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: Text(l10n.statsShortcut),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
@@ -381,9 +381,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         subtitle: const Text('v1.0.0'),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () => _showAboutDialog(context),
@@ -398,13 +396,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         subtitle: const Text('Check out the source code'),
                         trailing: const Icon(Icons.chevron_right),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                         tileColor: theme.colorScheme.surfaceContainer,
                         onTap: () {
-                          final url = Uri.parse('https://github.com/NaivG/tessera');
+                          final url = Uri.parse(
+                            'https://github.com/NaivG/tessera',
+                          );
                           launchUrl(url, mode: LaunchMode.externalApplication);
                         },
                       ),
@@ -723,16 +721,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SizedBox(height: TesseraSpace.s2),
           Text(
             l10n.settingsEmptyProviders,
-            style: TesseraTypography.bodyMd(
-              color: theme.colorScheme.outline,
-            ),
+            style: TesseraTypography.bodyMd(color: theme.colorScheme.outline),
           ),
           const SizedBox(height: TesseraSpace.s1),
           Text(
             l10n.settingsEmptyProvidersSub,
-            style: TesseraTypography.bodySm(
-              color: theme.colorScheme.outline,
-            ),
+            style: TesseraTypography.bodySm(color: theme.colorScheme.outline),
           ),
         ],
       ),
@@ -819,9 +813,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         hintText: l10n.settingsProviderNameHint,
                         isDense: true,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                       ),
                     ),
@@ -837,9 +829,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         isDense: true,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                       ),
                     ),
@@ -861,9 +851,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             : l10n.settingsApiKeyNotNeeded,
                         isDense: true,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            TesseraRadius.md,
-                          ),
+                          borderRadius: BorderRadius.circular(TesseraRadius.md),
                         ),
                       ),
                     ),
@@ -1044,6 +1032,126 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  // ==================== 回答风格 / 执行思路 预设 ====================
+
+  Widget _buildStyleTile(ThemeData theme, SettingsData state) {
+    final l10n = AppLocalizations.of(context)!;
+    return ListTile(
+      leading: Icon(
+        Icons.record_voice_over_outlined,
+        color: theme.colorScheme.primary,
+      ),
+      title: Text(l10n.settingsResponseStyleLabel),
+      subtitle: Text(
+        l10n.styleName(state.responseStyle),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TesseraRadius.md),
+      ),
+      tileColor: theme.colorScheme.surfaceContainer,
+      onTap: () => _showStyleDialog(theme, state),
+    );
+  }
+
+  Widget _buildApproachTile(ThemeData theme, SettingsData state) {
+    final l10n = AppLocalizations.of(context)!;
+    return ListTile(
+      leading: Icon(
+        Icons.psychology_outlined,
+        color: theme.colorScheme.primary,
+      ),
+      title: Text(l10n.settingsResponseApproachLabel),
+      subtitle: Text(
+        l10n.approachName(state.responseApproach),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TesseraRadius.md),
+      ),
+      tileColor: theme.colorScheme.surfaceContainer,
+      onTap: () => _showApproachDialog(theme, state),
+    );
+  }
+
+  void _showStyleDialog(ThemeData theme, SettingsData state) {
+    final l10n = AppLocalizations.of(context)!;
+    final current = state.responseStyle;
+    showDialog<ResponseStyle>(
+      context: context,
+      builder: (ctx) {
+        return RadioGroup<ResponseStyle>(
+          groupValue: current,
+          onChanged: (v) {
+            if (v != null && v != current) {
+              ref.read(settingsProvider.notifier).setResponseStyle(v);
+            }
+            Navigator.pop(ctx);
+          },
+          child: SimpleDialog(
+            title: Text(l10n.settingsResponseStyleLabel),
+            children: [
+              for (final s in ResponseStyle.values)
+                RadioListTile<ResponseStyle>(
+                  title: Text(l10n.styleName(s)),
+                  subtitle: Text(
+                    l10n.styleDescription(s),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: s,
+                  selected: current == s,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showApproachDialog(ThemeData theme, SettingsData state) {
+    final l10n = AppLocalizations.of(context)!;
+    final current = state.responseApproach;
+    showDialog<ResponseApproach>(
+      context: context,
+      builder: (ctx) {
+        return RadioGroup<ResponseApproach>(
+          groupValue: current,
+          onChanged: (v) {
+            if (v != null && v != current) {
+              ref.read(settingsProvider.notifier).setResponseApproach(v);
+            }
+            Navigator.pop(ctx);
+          },
+          child: SimpleDialog(
+            title: Text(l10n.settingsResponseApproachLabel),
+            children: [
+              for (final a in ResponseApproach.values)
+                RadioListTile<ResponseApproach>(
+                  title: Text(l10n.approachName(a)),
+                  subtitle: Text(
+                    l10n.approachDescription(a),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: a,
+                  selected: current == a,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // ==================== 自定义提示词 ====================
 
   Widget _buildCustomPromptTile(ThemeData theme, SettingsData state) {
@@ -1167,8 +1275,8 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: TesseraSpace.s2),
       child: Text(
-            label,
-            style: TesseraTypography.titleLg(color: scheme.onSurface),
+        label,
+        style: TesseraTypography.titleLg(color: scheme.onSurface),
       ),
     );
   }
@@ -1184,9 +1292,9 @@ class _DialogLabel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Text(
       label,
-      style: TesseraTypography.titleSm(color: scheme.onSurface).copyWith(
-        fontWeight: FontWeight.w600,
-      ),
+      style: TesseraTypography.titleSm(
+        color: scheme.onSurface,
+      ).copyWith(fontWeight: FontWeight.w600),
     );
   }
 }

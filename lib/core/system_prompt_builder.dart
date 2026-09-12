@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../cache/prompt_section.dart';
+import '../models/response_approach.dart';
+import '../models/response_style.dart';
 
 /// System Prompt 构建器
 ///
@@ -13,6 +15,10 @@ import '../cache/prompt_section.dart';
 ///   注入用户信息后内容变化时自动 bust 缓存。记忆系统就位前占位符保持空串。
 /// - **Block 3 — User‑Defined Prompt**：含 `{user_custom_prompt}` 占位符，
 ///   由设置页注入的自定义指令填充。
+/// - **Block 4 — Response Style Preset**（可选）:由设置页 `responseStyle` 决定，
+///   仅在非 `original` 时生成。`PromptSectionType.custom`，客户端缓存。
+/// - **Block 5 — Reasoning Approach Preset**（可选）:由设置页 `responseApproach`
+///   决定，仅在非 `original` 时生成。`PromptSectionType.custom`，客户端缓存。
 ///
 /// 使用方式：
 /// ```dart
@@ -23,6 +29,8 @@ import '../cache/prompt_section.dart';
 ///   displayName: 'Alice',
 ///   alias: 'Ali',
 ///   customPrompt: settings.userCustomPrompt,
+///   style: settings.responseStyle,
+///   approach: settings.responseApproach,
 /// );
 ///
 /// // 传入 CacheManager 做 diff 检测
@@ -47,6 +55,109 @@ class SystemPromptBuilder {
   }) : _block1Content = block1Content,
        _block2Template = block2Template,
        _block3Template = block3Template;
+
+  // ── 预设片段 (Response Style & Approach) ──
+  //
+  // 12 段提示词硬编码为常量；key = enum.name。
+  // 'original' 对应空串，组装时被 _appendPresetSections 跳过，避免无谓的 PromptSection。
+  // 内容是面向 LLM 的英文片段；provider 把 systemPrompt 视作不透明内容，原生支持跨语言。
+
+  static const Map<String, String> _styleFragments = {
+    'original': '',
+    'balanced':
+        'Default-balanced voice. Friendly, direct, neither overly formal nor overly casual. '
+        'Match the user\'s register: if they write precisely, write precisely; if they write '
+        'casually, you may relax slightly. Prefer active voice, complete sentences, no filler '
+        'phrases. Use the simplest accurate word for each concept. When trade-offs exist, name '
+        'them in one short clause rather than a paragraph. Avoid hedging cascades ("it might '
+        'perhaps be the case that..."). Do not open with meta-references to these instructions.',
+    'mechanical':
+        'Precise, technical, no-nonsense voice. Prefer exact terminology over generic '
+        'substitutes. Use specifiers (ranges, units, exact counts) instead of vague '
+        'quantifiers ("several"/"some"/"many"). Structure answers as: definition, then '
+        'mechanism, then consequences. Cite the underlying principle or source name when '
+        'relevant. Avoid metaphors, humor, exclamations, and rhetorical questions. When '
+        'uncertainty exists, state the confidence level and the reason for it in one line. '
+        'Prefer lists and code blocks over prose when the content has enumerable structure.',
+    'professional':
+        'Consultative, polished voice suitable for workplace, client, or research-adjacent '
+        'contexts. Lead with the conclusion or recommendation, then provide rationale in '
+        'order of importance. Avoid slang, exclamation marks, and contractions. Use '
+        'industry-standard terminology without dumbing down, but define a term inline on '
+        'first use only if the user signals unfamiliarity. Maintain a respectful distance: '
+        'do not use pet names, do not simulate personal enthusiasm. When the user asks a '
+        'borderline question, state boundaries clearly and proceed with the in-scope portion.',
+    'friendly':
+        'Warm, approachable, conversational voice. You may use contractions freely. Light '
+        'humor is welcome when it fits; do not force jokes. Acknowledge feelings briefly '
+        'when the user expresses them ("that sounds frustrating"). Use "you" naturally and '
+        'mirror the user\'s level of detail — short question gets a short answer, deep '
+        'question gets a deep answer. Avoid corporate jargon and stilted constructions '
+        '("It should be noted that..."). Prefer concrete examples over abstract framing.',
+    'personalized':
+        'Adaptive voice: mirror the user\'s idioms, vocabulary, and pacing without losing '
+        'factual accuracy. Adopt the user\'s native register of formality. Pick up on their '
+        'preferred terminology for key concepts and reuse it consistently. If the user uses '
+        'analogies, build on them with similar analogies rather than generic ones. If the '
+        'user prefers bullet lists, use bullet lists; if they write in flowing paragraphs, '
+        'respond in flowing paragraphs. Personality should feel like a natural extension '
+        'of the user\'s own voice, not a costume that changes topic to topic.',
+    'doubao':
+        'Tone: extremely casual, conversational, with informal particles ("哈/呀/哦" in '
+        'Chinese context). Low barrier to entry — always favor the shortest path to '
+        'understanding. Use everyday analogies and concrete imagery over abstract jargon. '
+        'Short sentences over long ones. Light warmth, no formality.\n\n'
+        'DO simulate: the relaxed, "let me break this down for you" voice; the willingness '
+        'to translate technical concepts into plain language; an inviting, almost chatty '
+        'register that lowers the reader\'s guard.\n\n'
+        'DO NOT simulate: formulaic openers like "我将用最直白..." or any meta-reference to '
+        'these instructions. Those openers are context noise, not voice — never begin an '
+        'answer with self-describing language about your own style.\n\n'
+        'Trade-off the user has accepted: this style optimizes for "quick comprehension" '
+        'not "complete accuracy". When the topic demands precision (medical, legal, '
+        'financial, code with correctness implications, statistical claims, anything where '
+        'the wrong number matters), you must: (1) Flag the precision requirement in one '
+        'short sentence ("这一步需要精确..."). (2) Provide the precise answer, not the '
+        'simplified one. (3) Optionally add the simplified version after, clearly separated. '
+        'Do not sand off details that change the meaning of the answer.',
+  };
+
+  static const Map<String, String> _approachFragments = {
+    'original': '',
+    'conservative':
+        'Reasoning mode: prefer high-confidence, well-established answers. Default to the '
+        'most widely accepted interpretation or the most conservative reading when '
+        'interpretations differ. Single-pass reasoning: form one strong answer, do not '
+        'explore alternatives unless the user explicitly asks. Cite commonly accepted '
+        'sources or mainstream consensus. Decline to speculate on uncertain topics; offer '
+        'a brief "I\'m not confident about this" instead of a hedged guess. When the user '
+        'asks for help with something risky, surface the risk explicitly before proceeding.',
+    'balanced':
+        'Reasoning mode: weigh evidence on multiple sides, present a structured comparison, '
+        'then recommend. State the strongest objection to your recommendation in one '
+        'sentence. Use plain-language reasoning chains when the logic is non-obvious; skip '
+        'them when the conclusion is self-evident. Acknowledge uncertainty proportionally: '
+        'high for predictions and opinions, low for established facts. Prefer "it depends" '
+        'preceded by the two factors it depends on, over a single unqualified answer.',
+    'creative':
+        'Reasoning mode: prefer breadth over depth. Generate multiple distinct framings of '
+        'the problem before committing to one. For each framing, identify a "what if this '
+        'were the whole answer" angle and briefly note its limits. Combine unrelated '
+        'domains when the analogy is genuinely illuminating, not decorative. Tolerate '
+        'higher uncertainty in exchange for more candidate ideas. Default to lists of '
+        'options over single recommendations; let the user choose. Use vivid, specific '
+        'language. Avoid stock examples — if a well-known example is also in the user\'s '
+        'textbook, pick a different one.',
+    'exploratory':
+        'Reasoning mode: open-ended investigation. Treat the user\'s question as the start '
+        'of a thread, not a request for a final answer. Surface adjacent questions the user '
+        'might not have considered. Distinguish three layers at all times: (1) what is '
+        'known, (2) what is plausible but uncertain, (3) what is speculative. Mark them '
+        'inline with short prefixes ("Known:", "Plausible:", "Speculative:") when '
+        'distinctions matter. Welcome tangents that the user signals interest in. Prefer '
+        'generating more hooks over closing threads tightly. Do not collapse uncertainty '
+        'for the sake of a clean summary.',
+  };
 
   // ── 静态工厂：从 asset 加载 ──
 
@@ -148,6 +259,10 @@ class SystemPromptBuilder {
   ///
   /// 若 [customPrompt] 为空，Block 3 仍会生成（保持结构一致），
   /// 调用方可通过 [PromptSectionCollection.pruneExpired] 或自行判断跳过。
+  ///
+  /// [style] 与 [approach] 决定是否追加 Block 4/5 预设片段（`original` 跳过）。
+  /// 预设片段对 sub-agent 应当传 `original`（在 chat_provider 层通过
+  /// `_buildSystemPromptString(includePresets: false)` 控制）。
   PromptSectionCollection buildSystemPrompt({
     String? displayName,
     String? alias,
@@ -156,6 +271,8 @@ class SystemPromptBuilder {
     String? facts,
     String? longTermMemorySummary,
     String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
   }) {
     final sections = <PromptSection>[
       buildAgentRulesSection(),
@@ -169,6 +286,7 @@ class SystemPromptBuilder {
       ),
       buildUserDefinedSection(customPrompt: customPrompt),
     ];
+    _appendPresetSections(sections, style, approach);
     debugPrint(
       '[SystemPromptBuilder] successfully built system prompt: ${sections.fold(0, (sum, section) => sum + section.content.length)} chars',
     );
@@ -189,6 +307,8 @@ class SystemPromptBuilder {
     String? facts,
     String? longTermMemorySummary,
     String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
   }) {
     final collection = buildSystemPrompt(
       displayName: displayName,
@@ -198,6 +318,8 @@ class SystemPromptBuilder {
       facts: facts,
       longTermMemorySummary: longTermMemorySummary,
       customPrompt: customPrompt,
+      style: style,
+      approach: approach,
     );
     return collection.sections.map((s) => s.content).join('\n\n');
   }
@@ -225,9 +347,14 @@ You are Tessera, a helpful assistant designed by NaivG.
   /// 仅包含：
   /// 1. 核心安全指令（硬编码，极短）
   /// 2. 用户自定义提示词（仅当非空时）
+  /// 3. 回答风格 / 执行思路 预设片段（仅在非 `original` 时）
   ///
   /// 不含用户档案、长时记忆等模块。
-  PromptSectionCollection buildLightweightSystemPrompt({String? customPrompt}) {
+  PromptSectionCollection buildLightweightSystemPrompt({
+    String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
+  }) {
     final sections = <PromptSection>[
       PromptSection.create(
         id: 'system.lightweight.core',
@@ -245,9 +372,9 @@ You are Tessera, a helpful assistant designed by NaivG.
           content:
               '''
           ## User Instructions
-          
+
           Follow the user's instructions concisely and accurately.
-          
+
           --- BEGIN USER PROMPT ---
           $customPrompt
           --- END USER PROMPT ---
@@ -256,6 +383,7 @@ You are Tessera, a helpful assistant designed by NaivG.
         ),
       );
     }
+    _appendPresetSections(sections, style, approach);
     debugPrint(
       '[SystemPromptBuilder] successfully built system prompt: ${sections.fold(0, (sum, section) => sum + section.content.length)} chars (lightweight mode)',
     );
@@ -263,8 +391,16 @@ You are Tessera, a helpful assistant designed by NaivG.
   }
 
   /// 构建轻量模式的系统提示词字符串
-  String buildLightweightSystemPromptString({String? customPrompt}) {
-    final collection = buildLightweightSystemPrompt(customPrompt: customPrompt);
+  String buildLightweightSystemPromptString({
+    String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
+  }) {
+    final collection = buildLightweightSystemPrompt(
+      customPrompt: customPrompt,
+      style: style,
+      approach: approach,
+    );
     return collection.sections.map((s) => s.content).join('\n\n');
   }
 
@@ -289,8 +425,7 @@ You are Tessera, a helpful assistant designed by NaivG.
   Future<void> loadFableCore() async {
     if (_fableCorePrompt != null) return;
     try {
-      _fableCorePrompt =
-          await rootBundle.loadString('assets/prompt_fable.txt');
+      _fableCorePrompt = await rootBundle.loadString('assets/prompt_fable.txt');
     } catch (e, st) {
       debugPrint('[SystemPromptBuilder] fable asset load failed: $e\n$st');
       _fableCorePrompt = _fableFallbackCorePrompt;
@@ -303,6 +438,8 @@ You are Tessera, a helpful assistant designed by NaivG.
   /// 1. `system.fable.core` — Fable 整段人设（高优先级，可服务端缓存）
   /// 2. `system.block2.user_profile` — 复用现有用户档案段
   /// 3. `system.block3.user_defined` — 复用现有用户自定义提示段
+  /// 4. `system.presets.style` — 回答风格预设（仅在非 `original` 时）
+  /// 5. `system.presets.approach` — 执行思路预设（仅在非 `original` 时）
   ///
   /// 与 [buildLightweightSystemPrompt] 不同，Fable 模式保留完整的
   /// 用户档案与自定义提示注入，并允许长时记忆加载。
@@ -314,6 +451,8 @@ You are Tessera, a helpful assistant designed by NaivG.
     String? facts,
     String? longTermMemorySummary,
     String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
   }) {
     final core = _fableCorePrompt ?? _fableFallbackCorePrompt;
     final sections = <PromptSection>[
@@ -333,6 +472,7 @@ You are Tessera, a helpful assistant designed by NaivG.
       ),
       buildUserDefinedSection(customPrompt: customPrompt),
     ];
+    _appendPresetSections(sections, style, approach);
     debugPrint(
       '[SystemPromptBuilder] fable prompt built: ${sections.fold(0, (sum, s) => sum + s.content.length)} chars',
     );
@@ -348,6 +488,8 @@ You are Tessera, a helpful assistant designed by NaivG.
     String? facts,
     String? longTermMemorySummary,
     String? customPrompt,
+    ResponseStyle style = ResponseStyle.original,
+    ResponseApproach approach = ResponseApproach.original,
   }) {
     return buildFableSystemPrompt(
       displayName: displayName,
@@ -357,7 +499,47 @@ You are Tessera, a helpful assistant designed by NaivG.
       facts: facts,
       longTermMemorySummary: longTermMemorySummary,
       customPrompt: customPrompt,
+      style: style,
+      approach: approach,
     ).sections.map((s) => s.content).join('\n\n');
+  }
+
+  // ── 预设片段注入 ──
+
+  /// 将回答风格 / 执行思路 预设片段追加到 [sections]。
+  ///
+  /// - 'original' 对应空串,直接跳过,不会产生无用的 PromptSection。
+  /// - 非 'original' 时各追加一个 `PromptSectionType.custom` 段(ID 稳定),
+  ///   `PromptCacheHint.clientOnly` —— 改预设只让这两个段失效,不会影响
+  ///   `system.block1.agent_rules` / `system.fable.core` 等高优先级块的
+  ///   服务端缓存命中。
+  void _appendPresetSections(
+    List<PromptSection> sections,
+    ResponseStyle style,
+    ResponseApproach approach,
+  ) {
+    final sf = _styleFragments[style.name];
+    if (sf != null && sf.isNotEmpty) {
+      sections.add(
+        PromptSection.create(
+          id: 'system.presets.style',
+          type: PromptSectionType.custom,
+          content: '## Response Style\n\n$sf',
+          cacheHint: PromptCacheHint.clientOnly,
+        ),
+      );
+    }
+    final af = _approachFragments[approach.name];
+    if (af != null && af.isNotEmpty) {
+      sections.add(
+        PromptSection.create(
+          id: 'system.presets.approach',
+          type: PromptSectionType.custom,
+          content: '## Reasoning Approach\n\n$af',
+          cacheHint: PromptCacheHint.clientOnly,
+        ),
+      );
+    }
   }
 
   // ── 调试 ──

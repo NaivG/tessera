@@ -22,6 +22,8 @@ class SettingsService {
   static const _keyUserCustomPrompt = 'user_custom_prompt';
   static const _keyLightweightSystemPrompt = 'lightweight_system_prompt';
   static const _keyFableMode = 'fable_mode';
+  static const _keyResponseStyle = 'response_style';
+  static const _keyResponseApproach = 'response_approach';
   static const _keyLocale = 'locale';
   static const _keyContextWindowOverrides = 'context_window_overrides';
   static const _keyWebConfig = 'web_config';
@@ -129,6 +131,26 @@ class SettingsService {
 
   Future<void> setFableMode(bool v) async =>
       (await _store).setBool(_keyFableMode, v);
+
+  // --- 回答风格预设 (Response Style) ---
+
+  /// 读取对话风格预设的 enum 名称;未保存时返回 'original'
+  Future<String> getResponseStyle() async =>
+      (await _store).getString(_keyResponseStyle) ?? 'original';
+
+  /// 保存对话风格预设的 enum 名称
+  Future<void> setResponseStyle(String name) async =>
+      (await _store).setString(_keyResponseStyle, name);
+
+  // --- 执行思路预设 (Response Approach) ---
+
+  /// 读取执行思路预设的 enum 名称;未保存时返回 'original'
+  Future<String> getResponseApproach() async =>
+      (await _store).getString(_keyResponseApproach) ?? 'original';
+
+  /// 保存执行思路预设的 enum 名称
+  Future<void> setResponseApproach(String name) async =>
+      (await _store).setString(_keyResponseApproach, name);
 
   // --- 用户自定义 Prompt ---
 

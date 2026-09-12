@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/core.dart';
+import '../models/ask_user.dart';
 import '../llm/provider_factory.dart';
 import '../mcp/mcp_registry.dart';
 import '../memory/memory.dart';
@@ -181,6 +182,10 @@ class ChatNotifier extends Notifier<ChatData> {
   /// LLM 通过 discover 工具发现后、下一轮 API 调用时注入完整 schema 的工具名集合。
   final Set<String> _discoveredInSession = {};
 
+  /// `ask_user` 待作答请求：messageId → completer。
+  /// Handler 插入卡片消息后 await；卡片作答时由 [answerAskUser] 完成。
+  final Map<String, Completer<AskUserAnswer>> _pendingAskUser = {};
+
   /// 临时记录 `sendMessage` 流程中正在操作的 convId,供 `_sendNormal` /
   /// `_sendPlanMode` 等模式分发方法使用。`sendMessage` 进入时设置,
   /// 退出前清空。
@@ -301,6 +306,8 @@ class ChatNotifier extends Notifier<ChatData> {
     _discoveredInSession.clear();
     // 首先注册 discover meta-tool（始终可用）
     _toolRegistry.register(discoverTool, _handleDiscover);
+    // ask_user 工具（始终可用）— 内联卡片询问用户
+    _toolRegistry.register(askUserTool, _handleAskUser);
     _adapter!.registerTools(_toolRegistry);
     PluginRegistry().registerTo(_toolRegistry);
     // 工作空间工具 — 由 WorkspaceApprovalCoordinator 异步审批
@@ -377,9 +384,21 @@ class ChatNotifier extends Notifier<ChatData> {
     _promptBuilder = await SystemPromptBuilder.load();
   }
 
-  String _buildSystemPromptString({ConversationMode? mode}) {
+  String _buildSystemPromptString({
+    ConversationMode? mode,
+    bool includePresets = true,
+  }) {
     if (_promptBuilder == null) return '';
     final settings = _settingsData;
+    // 子 Agent 跳过回答风格 / 执行思路 预设 — 预设只描述『怎么说话』,
+    // 对子 Agent 内部产出无意义,反而会污染上下文。includePresets=false 时
+    // 强制传 original,使 builder 跳过对应 PromptSection 的生成。
+    final effectiveStyle = includePresets
+        ? (settings?.responseStyle ?? ResponseStyle.original)
+        : ResponseStyle.original;
+    final effectiveApproach = includePresets
+        ? (settings?.responseApproach ?? ResponseApproach.original)
+        : ResponseApproach.original;
     String base;
     if (settings?.fableMode == true) {
       base = _promptBuilder!.buildFableSystemPromptString(
@@ -389,10 +408,14 @@ class ChatNotifier extends Notifier<ChatData> {
         preferences: settings?.userPreferences,
         facts: settings?.userFacts,
         customPrompt: settings?.userCustomPrompt,
+        style: effectiveStyle,
+        approach: effectiveApproach,
       );
     } else if (settings?.lightweightSystemPrompt == true) {
       base = _promptBuilder!.buildLightweightSystemPromptString(
         customPrompt: settings?.userCustomPrompt,
+        style: effectiveStyle,
+        approach: effectiveApproach,
       );
     } else {
       base = _promptBuilder!.buildSystemPromptString(
@@ -402,6 +425,8 @@ class ChatNotifier extends Notifier<ChatData> {
         preferences: settings?.userPreferences,
         facts: settings?.userFacts,
         customPrompt: settings?.userCustomPrompt,
+        style: effectiveStyle,
+        approach: effectiveApproach,
       );
     }
 
@@ -1152,7 +1177,7 @@ Wrap the plan JSON in a ```json code block.''';
           config: currentConv.config,
           conversationId: convId,
           sessionId: sessionId,
-          systemPrompt: _buildSystemPromptString(),
+          systemPrompt: _buildSystemPromptString(includePresets: false),
           onProgress: (delta) {
             final updatedProgress = Map<String, String>.from(
               state.subAgentProgress,
@@ -1323,7 +1348,7 @@ Wrap the plan JSON in a ```json code block.''';
       config: conv.config,
       conversationId: convId,
       parentSessionId: convId,
-      systemPrompt: _buildSystemPromptString(),
+      systemPrompt: _buildSystemPromptString(includePresets: false),
       createSessionCallback: (task) async {
         // Session 已创建，直接返回已分配的 ID
         return sessionIdByTask[task]!;
@@ -1638,6 +1663,7 @@ Wrap the plan JSON in a ```json code block.''';
     // 写操作仍由 WorkspaceApprovalCoordinator 弹窗向用户确认，这里只是
     // 让 LLM 在 tools schema 中能看到这些工具。
     for (final def in const [
+      askUserTool,
       workspaceListTool,
       workspaceReadTool,
       workspaceSearchTool,
@@ -1927,6 +1953,126 @@ Wrap the plan JSON in a ```json code block.''';
         isError: true,
       );
     }
+  }
+
+  /// `ask_user` 工具 handler：插入内联卡片消息，等待用户作答后返回结果给 LLM。
+  ///
+  /// 卡片消息 role=assistant（displayMessages 会过滤掉 role=tool），
+  /// metadata.type == 'ask_user'，由 ChatContentView 路由到 AskUserCard。
+  /// 用户作答通过 [answerAskUser] 完成本方法 await 的 completer。
+  Future<ToolResult> _handleAskUser(ToolCall call) async {
+    final question = (call.arguments['question'] as String?)?.trim() ?? '';
+    if (question.isEmpty) {
+      return ToolResult(
+        toolCallId: call.id,
+        content: 'ask_user error: "question" is required.',
+        isError: true,
+      );
+    }
+    final rawOptions = call.arguments['options'];
+    final options = <AskUserOption>[];
+    if (rawOptions is List) {
+      for (final o in rawOptions) {
+        final opt = AskUserOption.fromJson(o);
+        if (opt.label.isNotEmpty) options.add(opt);
+      }
+    }
+    if (options.isEmpty) {
+      return ToolResult(
+        toolCallId: call.id,
+        content: 'ask_user error: "options" must be a non-empty array.',
+        isError: true,
+      );
+    }
+    final header = (call.arguments['header'] as String?)?.trim();
+
+    final convId = state.runningConversationId;
+    if (convId == null) {
+      return ToolResult(
+        toolCallId: call.id,
+        content:
+            'ask_user error: no active conversation to display the question.',
+        isError: true,
+      );
+    }
+
+    final messageId = Message.generateId();
+    final completer = Completer<AskUserAnswer>();
+    _pendingAskUser[messageId] = completer;
+
+    // 插入内联卡片消息（pending 状态）
+    _updateConversationById(
+      convId,
+      (conv) => conv.copyWith(
+        messages: [
+          ...conv.messages,
+          Message(
+            id: messageId,
+            role: MessageRole.assistant,
+            status: MessageStatus.completed,
+            timestamp: DateTime.now(),
+            metadata: {
+              'type': 'ask_user',
+              'requestId': messageId,
+              'question': question,
+              if (header != null && header.isNotEmpty) 'header': header,
+              'options': options.map((o) => o.toJson()).toList(),
+              'status': 'pending',
+            },
+          ),
+        ],
+      ),
+    );
+
+    final answer = await completer.future;
+    _pendingAskUser.remove(messageId);
+
+    if (answer.cancelled) {
+      return ToolResult(
+        toolCallId: call.id,
+        content: 'User dismissed the question "$question" without answering.',
+      );
+    }
+    if (answer.isCustom) {
+      return ToolResult(
+        toolCallId: call.id,
+        content:
+            'User answered "$question" with a custom response: ${answer.value}',
+      );
+    }
+    return ToolResult(
+      toolCallId: call.id,
+      content: 'User selected "${answer.value}" for the question "$question".',
+    );
+  }
+
+  /// 由 AskUserCard 调用：完成对应 completer 并把卡片消息置为 answered。
+  void answerAskUser(String requestId, AskUserAnswer answer) {
+    final completer = _pendingAskUser[requestId];
+    if (completer == null || completer.isCompleted) return;
+
+    // 更新卡片消息 metadata → answered（在所有缓存对话中查找该消息）
+    for (final conv in state.conversationsCache.values) {
+      final hit = conv.messages.any((m) => m.id == requestId);
+      if (!hit) continue;
+      _updateConversationById(
+        conv.id,
+        (c) => c.copyWith(
+          messages: c.messages.map((m) {
+            if (m.id != requestId) return m;
+            final meta = Map<String, dynamic>.from(m.metadata ?? const {});
+            meta['status'] = 'answered';
+            meta['answer'] = answer.value;
+            meta['answerIsCustom'] = answer.isCustom;
+            meta['answerCancelled'] = answer.cancelled;
+            return m.copyWith(metadata: meta);
+          }).toList(),
+        ),
+      );
+      break;
+    }
+
+    completer.complete(answer);
   }
 
   Future<bool> _handleToolCallsAndContinue(
@@ -2515,6 +2661,12 @@ Wrap the plan JSON in a ```json code block.''';
     final sections = <PromptSection>[];
     final isFable = _settingsData?.fableMode == true;
     final isLightweight = _settingsData?.lightweightSystemPrompt == true;
+    // 主聊天缓存:始终包含用户当前的回答风格 / 执行思路 预设。
+    // 预设变化只让 system.presets.* 两个 clientOnly section 失效,
+    // 不会影响 block1 / fable.core 等高优先级服务端缓存段。
+    final cachedStyle = _settingsData?.responseStyle ?? ResponseStyle.original;
+    final cachedApproach =
+        _settingsData?.responseApproach ?? ResponseApproach.original;
 
     if (_promptBuilder != null) {
       final PromptSectionCollection spSections;
@@ -2526,10 +2678,14 @@ Wrap the plan JSON in a ```json code block.''';
           preferences: _settingsData?.userPreferences,
           facts: _settingsData?.userFacts,
           customPrompt: _settingsData?.userCustomPrompt,
+          style: cachedStyle,
+          approach: cachedApproach,
         );
       } else if (isLightweight) {
         spSections = _promptBuilder!.buildLightweightSystemPrompt(
           customPrompt: _settingsData?.userCustomPrompt,
+          style: cachedStyle,
+          approach: cachedApproach,
         );
       } else {
         spSections = _promptBuilder!.buildSystemPrompt(
@@ -2539,6 +2695,8 @@ Wrap the plan JSON in a ```json code block.''';
           preferences: _settingsData?.userPreferences,
           facts: _settingsData?.userFacts,
           customPrompt: _settingsData?.userCustomPrompt,
+          style: cachedStyle,
+          approach: cachedApproach,
         );
       }
       for (final section in spSections.sections) {

@@ -218,6 +218,90 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCustomPrompt => '自定义提示词';
 
   @override
+  String get settingsResponseStyleLabel => '回答风格';
+
+  @override
+  String get settingsResponseStyleSubtitle => '选择助手的语气风格';
+
+  @override
+  String get settingsResponseApproachLabel => '思考方式';
+
+  @override
+  String get settingsResponseApproachSubtitle => '选择助手的推理方式';
+
+  @override
+  String get styleOriginalName => '原版';
+
+  @override
+  String get styleBalancedName => '平衡';
+
+  @override
+  String get styleMechanicalName => '机械';
+
+  @override
+  String get styleProfessionalName => '专业';
+
+  @override
+  String get styleFriendlyName => '亲和';
+
+  @override
+  String get stylePersonalizedName => '个性';
+
+  @override
+  String get styleDoubaoName => '豆包';
+
+  @override
+  String get styleOriginalDesc => '默认助手语气,无预设';
+
+  @override
+  String get styleBalancedDesc => '友好、直接,匹配你的语气';
+
+  @override
+  String get styleMechanicalDesc => '精确、技术化,术语优先';
+
+  @override
+  String get styleProfessionalDesc => '顾问式、克制,适合工作场景';
+
+  @override
+  String get styleFriendlyDesc => '温暖、对话式,轻度幽默';
+
+  @override
+  String get stylePersonalizedDesc => '镜像你自己的用词与节奏';
+
+  @override
+  String get styleDoubaoDesc => '这位是?';
+
+  @override
+  String get approachOriginalName => '原版';
+
+  @override
+  String get approachConservativeName => '保守';
+
+  @override
+  String get approachBalancedName => '平衡';
+
+  @override
+  String get approachCreativeName => '创造';
+
+  @override
+  String get approachExploratoryName => '探索';
+
+  @override
+  String get approachOriginalDesc => '默认推理方式,无预设';
+
+  @override
+  String get approachConservativeDesc => '单一最稳妥答案,回避推测';
+
+  @override
+  String get approachBalancedDesc => '多角度对比后给出推荐';
+
+  @override
+  String get approachCreativeDesc => '多个候选方案,让你挑选';
+
+  @override
+  String get approachExploratoryDesc => '开放探索,明确标注已知/合理/推测';
+
+  @override
   String get settingsEdit => '编辑';
 
   @override
@@ -878,6 +962,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subAgentFailed => '失败';
+
+  @override
+  String get askUserCardTitle => '需要你的选择';
+
+  @override
+  String get askUserOtherLabel => '其他';
+
+  @override
+  String get askUserOtherHint => '输入你的回答…';
+
+  @override
+  String get askUserSubmit => '发送';
+
+  @override
+  String get askUserCancel => '跳过';
+
+  @override
+  String get askUserAnsweredPrefix => '你的回答';
+
+  @override
+  String get askUserSkipped => '已跳过';
 
   @override
   String readOnlyBannerMessage(Object title) {

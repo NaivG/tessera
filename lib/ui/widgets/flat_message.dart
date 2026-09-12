@@ -150,9 +150,9 @@ class FlatMessage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         textDirection: isUser ? TextDirection.rtl : TextDirection.ltr,
         children: [
+          const SizedBox(width: TesseraSpace.s2),
           // 头像
           _buildAvatar(isUser, scheme),
-          const SizedBox(width: TesseraSpace.s3),
           // 内容
           Flexible(
             child: Column(

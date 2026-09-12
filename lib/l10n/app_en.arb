@@ -84,6 +84,39 @@
   "settingsFableModeSubtitle": "Uses the Claude Fable 5 flavor prompt. This will consume more tokens and cannot be enabled together with Lightweight Mode.",
   "settingsCustomPrompt": "Custom Prompt",
 
+  "settingsResponseStyleLabel": "Response Style",
+  "settingsResponseStyleSubtitle": "Choose a voice for the assistant",
+  "settingsResponseApproachLabel": "Reasoning Approach",
+  "settingsResponseApproachSubtitle": "Choose how the assistant reasons",
+
+  "styleOriginalName": "Original",
+  "styleBalancedName": "Balanced",
+  "styleMechanicalName": "Mechanical",
+  "styleProfessionalName": "Professional",
+  "styleFriendlyName": "Friendly",
+  "stylePersonalizedName": "Personalized",
+  "styleDoubaoName": "Doubao",
+
+  "styleOriginalDesc": "Default assistant voice, no preset",
+  "styleBalancedDesc": "Friendly, direct, matches your register",
+  "styleMechanicalDesc": "Precise, technical, terminology-first",
+  "styleProfessionalDesc": "Consultative, polished, workplace-ready",
+  "styleFriendlyDesc": "Warm, conversational, light humor OK",
+  "stylePersonalizedDesc": "Mirrors your own voice and pacing",
+  "styleDoubaoDesc": "Ultra-casual; precision-sensitive tasks are flagged",
+
+  "approachOriginalName": "Original",
+  "approachConservativeName": "Conservative",
+  "approachBalancedName": "Balanced",
+  "approachCreativeName": "Creative",
+  "approachExploratoryName": "Exploratory",
+
+  "approachOriginalDesc": "Default reasoning, no preset",
+  "approachConservativeDesc": "Single high-confidence answer, no speculation",
+  "approachBalancedDesc": "Compare options, then recommend",
+  "approachCreativeDesc": "Multiple options, let you choose",
+  "approachExploratoryDesc": "Open investigation with explicit uncertainty layers",
+
   "settingsEdit": "Edit",
   "settingsEditProvider": "Edit {name}",
   "@settingsEditProvider": {
@@ -388,6 +421,14 @@
   "subAgentRunning": "Running",
   "subAgentCompleted": "Completed",
   "subAgentFailed": "Failed",
+
+  "askUserCardTitle": "Question for you",
+  "askUserOtherLabel": "Other",
+  "askUserOtherHint": "Type your own answer…",
+  "askUserSubmit": "Send",
+  "askUserCancel": "Skip",
+  "askUserAnsweredPrefix": "You answered",
+  "askUserSkipped": "Skipped",
 
   "readOnlyBannerMessage": "Running \"{title}\" — this conversation is read-only",
   "@readOnlyBannerMessage": {

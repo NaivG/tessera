@@ -509,6 +509,174 @@ abstract class AppLocalizations {
   /// **'Custom Prompt'**
   String get settingsCustomPrompt;
 
+  /// No description provided for @settingsResponseStyleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Style'**
+  String get settingsResponseStyleLabel;
+
+  /// No description provided for @settingsResponseStyleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a voice for the assistant'**
+  String get settingsResponseStyleSubtitle;
+
+  /// No description provided for @settingsResponseApproachLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning Approach'**
+  String get settingsResponseApproachLabel;
+
+  /// No description provided for @settingsResponseApproachSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how the assistant reasons'**
+  String get settingsResponseApproachSubtitle;
+
+  /// No description provided for @styleOriginalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get styleOriginalName;
+
+  /// No description provided for @styleBalancedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get styleBalancedName;
+
+  /// No description provided for @styleMechanicalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Mechanical'**
+  String get styleMechanicalName;
+
+  /// No description provided for @styleProfessionalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional'**
+  String get styleProfessionalName;
+
+  /// No description provided for @styleFriendlyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Friendly'**
+  String get styleFriendlyName;
+
+  /// No description provided for @stylePersonalizedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalized'**
+  String get stylePersonalizedName;
+
+  /// No description provided for @styleDoubaoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Doubao'**
+  String get styleDoubaoName;
+
+  /// No description provided for @styleOriginalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Default assistant voice, no preset'**
+  String get styleOriginalDesc;
+
+  /// No description provided for @styleBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Friendly, direct, matches your register'**
+  String get styleBalancedDesc;
+
+  /// No description provided for @styleMechanicalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Precise, technical, terminology-first'**
+  String get styleMechanicalDesc;
+
+  /// No description provided for @styleProfessionalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Consultative, polished, workplace-ready'**
+  String get styleProfessionalDesc;
+
+  /// No description provided for @styleFriendlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm, conversational, light humor OK'**
+  String get styleFriendlyDesc;
+
+  /// No description provided for @stylePersonalizedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirrors your own voice and pacing'**
+  String get stylePersonalizedDesc;
+
+  /// No description provided for @styleDoubaoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra-casual; precision-sensitive tasks are flagged'**
+  String get styleDoubaoDesc;
+
+  /// No description provided for @approachOriginalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get approachOriginalName;
+
+  /// No description provided for @approachConservativeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Conservative'**
+  String get approachConservativeName;
+
+  /// No description provided for @approachBalancedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get approachBalancedName;
+
+  /// No description provided for @approachCreativeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative'**
+  String get approachCreativeName;
+
+  /// No description provided for @approachExploratoryName.
+  ///
+  /// In en, this message translates to:
+  /// **'Exploratory'**
+  String get approachExploratoryName;
+
+  /// No description provided for @approachOriginalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Default reasoning, no preset'**
+  String get approachOriginalDesc;
+
+  /// No description provided for @approachConservativeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Single high-confidence answer, no speculation'**
+  String get approachConservativeDesc;
+
+  /// No description provided for @approachBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare options, then recommend'**
+  String get approachBalancedDesc;
+
+  /// No description provided for @approachCreativeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple options, let you choose'**
+  String get approachCreativeDesc;
+
+  /// No description provided for @approachExploratoryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open investigation with explicit uncertainty layers'**
+  String get approachExploratoryDesc;
+
   /// No description provided for @settingsEdit.
   ///
   /// In en, this message translates to:
@@ -1732,6 +1900,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed'**
   String get subAgentFailed;
+
+  /// No description provided for @askUserCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Question for you'**
+  String get askUserCardTitle;
+
+  /// No description provided for @askUserOtherLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get askUserOtherLabel;
+
+  /// No description provided for @askUserOtherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your own answer…'**
+  String get askUserOtherHint;
+
+  /// No description provided for @askUserSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get askUserSubmit;
+
+  /// No description provided for @askUserCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get askUserCancel;
+
+  /// No description provided for @askUserAnsweredPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'You answered'**
+  String get askUserAnsweredPrefix;
+
+  /// No description provided for @askUserSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get askUserSkipped;
 
   /// No description provided for @readOnlyBannerMessage.
   ///

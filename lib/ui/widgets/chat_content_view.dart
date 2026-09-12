@@ -6,6 +6,7 @@ import 'package:tessera/l10n/app_localizations.dart';
 import '../../core/core.dart';
 import '../../providers/providers.dart';
 import 'composer.dart';
+import 'ask_user_card.dart';
 import 'flat_message.dart';
 import 'generated_image_bubble.dart';
 import 'plan_block.dart';
@@ -97,6 +98,11 @@ class _ChatContentViewState extends ConsumerState<ChatContentView> {
                         onJumpToSession: (id) =>
                             ref.read(chatProvider.notifier).switchSession(id),
                       );
+                    }
+
+                    // ask_user 内联卡片
+                    if (msg.metadata?['type'] == 'ask_user') {
+                      return AskUserCard(key: ValueKey(msg.id), message: msg);
                     }
 
                     // 生成图片消息 — 走专门气泡

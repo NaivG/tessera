@@ -218,6 +218,90 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCustomPrompt => 'Custom Prompt';
 
   @override
+  String get settingsResponseStyleLabel => 'Response Style';
+
+  @override
+  String get settingsResponseStyleSubtitle => 'Choose a voice for the assistant';
+
+  @override
+  String get settingsResponseApproachLabel => 'Reasoning Approach';
+
+  @override
+  String get settingsResponseApproachSubtitle => 'Choose how the assistant reasons';
+
+  @override
+  String get styleOriginalName => 'Original';
+
+  @override
+  String get styleBalancedName => 'Balanced';
+
+  @override
+  String get styleMechanicalName => 'Mechanical';
+
+  @override
+  String get styleProfessionalName => 'Professional';
+
+  @override
+  String get styleFriendlyName => 'Friendly';
+
+  @override
+  String get stylePersonalizedName => 'Personalized';
+
+  @override
+  String get styleDoubaoName => 'Doubao';
+
+  @override
+  String get styleOriginalDesc => 'Default assistant voice, no preset';
+
+  @override
+  String get styleBalancedDesc => 'Friendly, direct, matches your register';
+
+  @override
+  String get styleMechanicalDesc => 'Precise, technical, terminology-first';
+
+  @override
+  String get styleProfessionalDesc => 'Consultative, polished, workplace-ready';
+
+  @override
+  String get styleFriendlyDesc => 'Warm, conversational, light humor OK';
+
+  @override
+  String get stylePersonalizedDesc => 'Mirrors your own voice and pacing';
+
+  @override
+  String get styleDoubaoDesc => 'Ultra-casual; precision-sensitive tasks are flagged';
+
+  @override
+  String get approachOriginalName => 'Original';
+
+  @override
+  String get approachConservativeName => 'Conservative';
+
+  @override
+  String get approachBalancedName => 'Balanced';
+
+  @override
+  String get approachCreativeName => 'Creative';
+
+  @override
+  String get approachExploratoryName => 'Exploratory';
+
+  @override
+  String get approachOriginalDesc => 'Default reasoning, no preset';
+
+  @override
+  String get approachConservativeDesc => 'Single high-confidence answer, no speculation';
+
+  @override
+  String get approachBalancedDesc => 'Compare options, then recommend';
+
+  @override
+  String get approachCreativeDesc => 'Multiple options, let you choose';
+
+  @override
+  String get approachExploratoryDesc => 'Open investigation with explicit uncertainty layers';
+
+  @override
   String get settingsEdit => 'Edit';
 
   @override
@@ -878,6 +962,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subAgentFailed => 'Failed';
+
+  @override
+  String get askUserCardTitle => 'Question for you';
+
+  @override
+  String get askUserOtherLabel => 'Other';
+
+  @override
+  String get askUserOtherHint => 'Type your own answer…';
+
+  @override
+  String get askUserSubmit => 'Send';
+
+  @override
+  String get askUserCancel => 'Skip';
+
+  @override
+  String get askUserAnsweredPrefix => 'You answered';
+
+  @override
+  String get askUserSkipped => 'Skipped';
 
   @override
   String readOnlyBannerMessage(Object title) {

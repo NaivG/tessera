@@ -7,6 +7,8 @@ import '../models/llm_config.dart';
 import '../models/llm_provider_config.dart';
 import '../models/model_info.dart';
 import '../models/model_selection_config.dart';
+import '../models/response_approach.dart';
+import '../models/response_style.dart';
 import '../services/settings_service.dart';
 import 'settings_service_provider.dart';
 
@@ -29,6 +31,8 @@ class SettingsData {
   final String userCustomPrompt;
   final bool lightweightSystemPrompt;
   final bool fableMode;
+  final ResponseStyle responseStyle;
+  final ResponseApproach responseApproach;
   final String locale;
   final String userDisplayName;
   final String userAlias;
@@ -51,6 +55,8 @@ class SettingsData {
     this.userCustomPrompt = '',
     this.lightweightSystemPrompt = false,
     this.fableMode = false,
+    this.responseStyle = ResponseStyle.original,
+    this.responseApproach = ResponseApproach.original,
     this.locale = 'system',
     this.userDisplayName = '',
     this.userAlias = '',
@@ -59,7 +65,8 @@ class SettingsData {
     this.userFacts = '',
     this.userAvatarPath,
     this.contextWindowOverrides = const {},
-  }) : modelSelectionConfig = modelSelectionConfig ?? ModelSelectionConfig.empty();
+  }) : modelSelectionConfig =
+           modelSelectionConfig ?? ModelSelectionConfig.empty();
 
   SettingsData copyWith({
     bool? loaded,
@@ -73,6 +80,8 @@ class SettingsData {
     String? userCustomPrompt,
     bool? lightweightSystemPrompt,
     bool? fableMode,
+    ResponseStyle? responseStyle,
+    ResponseApproach? responseApproach,
     String? locale,
     String? userDisplayName,
     String? userAlias,
@@ -95,6 +104,8 @@ class SettingsData {
       lightweightSystemPrompt:
           lightweightSystemPrompt ?? this.lightweightSystemPrompt,
       fableMode: fableMode ?? this.fableMode,
+      responseStyle: responseStyle ?? this.responseStyle,
+      responseApproach: responseApproach ?? this.responseApproach,
       locale: locale ?? this.locale,
       userDisplayName: userDisplayName ?? this.userDisplayName,
       userAlias: userAlias ?? this.userAlias,
@@ -149,6 +160,10 @@ class SettingsNotifier extends Notifier<SettingsData> {
       normalizedLightweight = false;
       await _service.setLightweightSystemPrompt(false);
     }
+    final responseStyleName = await _service.getResponseStyle();
+    final responseApproachName = await _service.getResponseApproach();
+    final responseStyle = ResponseStyle.fromName(responseStyleName);
+    final responseApproach = ResponseApproach.fromName(responseApproachName);
     final locale = await _service.getLocale();
     final userDisplayName = await _service.getUserDisplayName();
     final userAlias = await _service.getUserAlias();
@@ -156,10 +171,12 @@ class SettingsNotifier extends Notifier<SettingsData> {
     final userPreferences = await _service.getUserPreferences();
     final userFacts = await _service.getUserFacts();
     final userAvatarPath = await _service.getUserAvatarPath();
-    final contextWindowOverrides =
-        await _service.getContextWindowOverrides();
+    final contextWindowOverrides = await _service.getContextWindowOverrides();
     var modelSelectionConfig = await _service.loadModelSelectionConfig();
-    modelSelectionConfig = _migrateModelSlots(providerConfigs, modelSelectionConfig);
+    modelSelectionConfig = _migrateModelSlots(
+      providerConfigs,
+      modelSelectionConfig,
+    );
 
     state = SettingsData(
       loaded: true,
@@ -173,6 +190,8 @@ class SettingsNotifier extends Notifier<SettingsData> {
       userCustomPrompt: userCustomPrompt,
       lightweightSystemPrompt: normalizedLightweight,
       fableMode: fableMode,
+      responseStyle: responseStyle,
+      responseApproach: responseApproach,
       locale: locale,
       userDisplayName: userDisplayName,
       userAlias: userAlias,
@@ -458,6 +477,22 @@ class SettingsNotifier extends Notifier<SettingsData> {
   }
 
   // ---------------------------------------------------------------------------
+  // 回答风格 / 执行思路 预设（与 fable/lightweight 正交,无互斥关系）
+  // ---------------------------------------------------------------------------
+
+  /// 设置回答风格预设
+  Future<void> setResponseStyle(ResponseStyle v) async {
+    state = state.copyWith(responseStyle: v);
+    await _service.setResponseStyle(v.name);
+  }
+
+  /// 设置执行思路预设
+  Future<void> setResponseApproach(ResponseApproach v) async {
+    state = state.copyWith(responseApproach: v);
+    await _service.setResponseApproach(v.name);
+  }
+
+  // ---------------------------------------------------------------------------
   // 语言
   // ---------------------------------------------------------------------------
 
@@ -556,8 +591,9 @@ class SettingsNotifier extends Notifier<SettingsData> {
   }
 
   Future<void> setInputModality(ModelTag tag, ModelSlot? slot) async {
-    final newMap =
-        Map<ModelTag, ModelSlot?>.from(state.modelSelectionConfig.inputModalities);
+    final newMap = Map<ModelTag, ModelSlot?>.from(
+      state.modelSelectionConfig.inputModalities,
+    );
     newMap[tag] = slot;
     final newCfg = state.modelSelectionConfig.copyWith(inputModalities: newMap);
     state = state.copyWith(modelSelectionConfig: newCfg);
@@ -565,17 +601,21 @@ class SettingsNotifier extends Notifier<SettingsData> {
   }
 
   Future<void> setOutputModality(ModelType type, ModelSlot? slot) async {
-    final newMap =
-        Map<ModelType, ModelSlot?>.from(state.modelSelectionConfig.outputModalities);
+    final newMap = Map<ModelType, ModelSlot?>.from(
+      state.modelSelectionConfig.outputModalities,
+    );
     newMap[type] = slot;
-    final newCfg = state.modelSelectionConfig.copyWith(outputModalities: newMap);
+    final newCfg = state.modelSelectionConfig.copyWith(
+      outputModalities: newMap,
+    );
     state = state.copyWith(modelSelectionConfig: newCfg);
     await _service.saveModelSelectionConfig(newCfg);
   }
 
   Future<void> setOtherModel(String key, ModelSlot? slot) async {
-    final newMap =
-        Map<String, ModelSlot?>.from(state.modelSelectionConfig.otherModels);
+    final newMap = Map<String, ModelSlot?>.from(
+      state.modelSelectionConfig.otherModels,
+    );
     newMap[key] = slot;
     final newCfg = state.modelSelectionConfig.copyWith(otherModels: newMap);
     state = state.copyWith(modelSelectionConfig: newCfg);
@@ -620,5 +660,6 @@ class SettingsNotifier extends Notifier<SettingsData> {
 // =============================================================================
 
 /// 设置状态 Provider — 持有 [SettingsData] 状态
-final settingsProvider =
-    NotifierProvider<SettingsNotifier, SettingsData>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, SettingsData>(
+  SettingsNotifier.new,
+);

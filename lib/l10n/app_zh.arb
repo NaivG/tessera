@@ -84,6 +84,39 @@
   "settingsFableModeSubtitle": "使用 Claude Fable 5 风味提示词。这会消耗更多token且与轻量模式互斥。",
   "settingsCustomPrompt": "自定义提示词",
 
+  "settingsResponseStyleLabel": "回答风格",
+  "settingsResponseStyleSubtitle": "选择助手的语气风格",
+  "settingsResponseApproachLabel": "思考方式",
+  "settingsResponseApproachSubtitle": "选择助手的推理方式",
+
+  "styleOriginalName": "原版",
+  "styleBalancedName": "平衡",
+  "styleMechanicalName": "机械",
+  "styleProfessionalName": "专业",
+  "styleFriendlyName": "亲和",
+  "stylePersonalizedName": "个性",
+  "styleDoubaoName": "豆包",
+
+  "styleOriginalDesc": "默认助手语气,无预设",
+  "styleBalancedDesc": "友好、直接,匹配你的语气",
+  "styleMechanicalDesc": "精确、技术化,术语优先",
+  "styleProfessionalDesc": "顾问式、克制,适合工作场景",
+  "styleFriendlyDesc": "温暖、对话式,轻度幽默",
+  "stylePersonalizedDesc": "镜像你自己的用词与节奏",
+  "styleDoubaoDesc": "这位是?",
+
+  "approachOriginalName": "原版",
+  "approachConservativeName": "保守",
+  "approachBalancedName": "平衡",
+  "approachCreativeName": "创造",
+  "approachExploratoryName": "探索",
+
+  "approachOriginalDesc": "默认推理方式,无预设",
+  "approachConservativeDesc": "单一最稳妥答案,回避推测",
+  "approachBalancedDesc": "多角度对比后给出推荐",
+  "approachCreativeDesc": "多个候选方案,让你挑选",
+  "approachExploratoryDesc": "开放探索,明确标注已知/合理/推测",
+
   "settingsEdit": "编辑",
   "settingsEditProvider": "编辑 {name}",
   "@settingsEditProvider": {
@@ -389,6 +422,14 @@
   "subAgentRunning": "运行中",
   "subAgentCompleted": "已完成",
   "subAgentFailed": "失败",
+
+  "askUserCardTitle": "需要你的选择",
+  "askUserOtherLabel": "其他",
+  "askUserOtherHint": "输入你的回答…",
+  "askUserSubmit": "发送",
+  "askUserCancel": "跳过",
+  "askUserAnsweredPrefix": "你的回答",
+  "askUserSkipped": "已跳过",
 
   "readOnlyBannerMessage": "正在运行「{title}」,此对话为只读",
   "@readOnlyBannerMessage": {
